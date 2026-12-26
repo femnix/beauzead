@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -103,7 +103,7 @@ function Footer() {
         </div>
         <div className="footer-col">
           <span className="footer-heading">Businesses</span>
-          <a href="https://metricfluxsolutions.com" target="_blank" rel="noreferrer">Metric Flux Solutions <ArrowUpRight size={12} /></a>
+          <span>Metric Flux Solutions</span>
           <a href="https://www.bzead.com" target="_blank" rel="noreferrer">BZEAD <ArrowUpRight size={12} /></a>
           <span>Beauzead Logistics <small>Planned</small></span>
         </div>
@@ -116,7 +116,7 @@ function Footer() {
       </div>
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} BEAUZEAD LTD. All rights reserved.</span>
-        <div><Link to="/legal">Legal</Link><Link to="/privacy">Privacy</Link><a href="mailto:hello@beauzead.com">Email</a></div>
+        <div><Link to="/legal">Legal</Link><Link to="/privacy">Privacy</Link><Link to="/contact">Contact</Link></div>
       </div>
     </footer>
   );
@@ -295,7 +295,7 @@ const jobs = [
 ];
 
 function Careers() {
-  return <><PageIntro eyebrow="CAREERS" title={<>Make your next move<br /><em>with us.</em></>} description="A central place to discover opportunities across the BEAUZEAD business group. Each vacancy will clearly identify the business and employing entity." /><section className="careers-intro section-pad"><div><Eyebrow>WORK ACROSS OUR GROUP</Eyebrow><h2>Different paths.<br /><em>Shared ambition.</em></h2><p>As our businesses develop, so do the opportunities to work across technology, commerce, operations and future ventures.</p></div><div className="career-facts"><div><BriefcaseBusiness/><b>Group-wide opportunities</b><span>One place to explore roles across our businesses.</span></div><div><Globe2/><b>Different work settings</b><span>Location and work arrangements will be stated in each listing.</span></div></div></section><section className="jobs-section section-pad"><div className="section-heading"><div><Eyebrow>OPEN POSITIONS</Eyebrow><h2>Find your <em>opportunity.</em></h2></div><span className="job-count">0 OPEN ROLES</span></div><div className="no-jobs"><span><BriefcaseBusiness size={23}/></span><h3>No open positions right now</h3><p>We are not currently advertising vacancies. Please revisit this page for future openings.</p><a href="mailto:careers@beauzead.com" className="text-link">Send a careers enquiry <ArrowUpRight size={15}/></a></div></section></>;
+  return <><PageIntro eyebrow="CAREERS" title={<>Make your next move<br /><em>with us.</em></>} description="A central place to discover opportunities across the BEAUZEAD business group. Each vacancy will clearly identify the business and employing entity." /><section className="careers-intro section-pad"><div><Eyebrow>WORK ACROSS OUR GROUP</Eyebrow><h2>Different paths.<br /><em>Shared ambition.</em></h2><p>As our businesses develop, so do the opportunities to work across technology, commerce, operations and future ventures.</p></div><div className="career-facts"><div><BriefcaseBusiness/><b>Group-wide opportunities</b><span>One place to explore roles across our businesses.</span></div><div><Globe2/><b>Different work settings</b><span>Location and work arrangements will be stated in each listing.</span></div></div></section><section className="jobs-section section-pad"><div className="section-heading"><div><Eyebrow>OPEN POSITIONS</Eyebrow><h2>Find your <em>opportunity.</em></h2></div><span className="job-count">0 OPEN ROLES</span></div><div className="no-jobs"><span><BriefcaseBusiness size={23}/></span><h3>No open positions right now</h3><p>We are not currently advertising vacancies. Please revisit this page for future openings.</p><Link to="/contact" className="text-link">Make a general enquiry <ArrowUpRight size={15}/></Link></div></section></>;
 }
 
 function News() {
@@ -312,7 +312,7 @@ function Contact() {
     window.location.href = `mailto:hello@beauzead.com?subject=${encodeURIComponent(form.subject)}&body=${body}`;
     setSent(true);
   };
-  return <><PageIntro eyebrow="CONTACT" title={<>Start a<br /><em>conversation.</em></>} description="For corporate enquiries, business partnerships or general questions, use the details and form below." /><section className="contact-section section-pad"><div className="contact-info"><Eyebrow>GET IN TOUCH</Eyebrow><h2>We welcome<br /><em>good conversations.</em></h2><div className="contact-method"><Mail/><div><small>EMAIL</small><a href="mailto:hello@beauzead.com">hello@beauzead.com</a></div></div><div className="contact-method"><Building2/><div><small>COMPANY</small><span>BEAUZEAD LTD · United Kingdom</span></div></div><div className="contact-method"><MapPin/><div><small>REGISTERED OFFICE</small><span>Wellingborough, England, United Kingdom</span></div></div></div><form className="contact-form" onSubmit={submit}><label>Your name<input name="name" value={form.name} onChange={update} required placeholder="Full name"/></label><label>Email address<input name="email" type="email" value={form.email} onChange={update} required placeholder="you@example.com"/></label><label>Enquiry type<select name="subject" value={form.subject} onChange={update}><option>General enquiry</option><option>Business partnership</option><option>Media enquiry</option><option>Careers enquiry</option></select></label><label>Message<textarea name="message" rows="5" value={form.message} onChange={update} required placeholder="How can we help?"/></label><button className="button button-dark" type="submit">Send enquiry <Send size={15}/></button>{sent && <p className="form-note">Your email application should open. Send the prepared message to complete your enquiry.</p>}</form></section></>;
+  return <><PageIntro eyebrow="CONTACT" title={<>Start a<br /><em>conversation.</em></>} description="For corporate enquiries, business partnerships or general questions, use the details and form below." /><section className="contact-section section-pad"><div className="contact-info"><Eyebrow>GET IN TOUCH</Eyebrow><h2>We welcome<br /><em>good conversations.</em></h2><div className="contact-method"><Mail/><div><small>CORPORATE EMAIL</small><span>Contact details will be published here.</span></div></div><div className="contact-method"><Building2/><div><small>COMPANY</small><span>BEAUZEAD LTD · United Kingdom</span></div></div><div className="contact-method"><MapPin/><div><small>REGISTERED OFFICE</small><span>Wellingborough, England, United Kingdom</span></div></div></div><form className="contact-form" onSubmit={submit}><label>Your name<input name="name" value={form.name} onChange={update} required placeholder="Full name"/></label><label>Email address<input name="email" type="email" value={form.email} onChange={update} required placeholder="you@example.com"/></label><label>Enquiry type<select name="subject" value={form.subject} onChange={update}><option>General enquiry</option><option>Business partnership</option><option>Media enquiry</option><option>Careers enquiry</option></select></label><label>Message<textarea name="message" rows="5" value={form.message} onChange={update} required placeholder="How can we help?"/></label><button className="button button-dark" type="submit">Send enquiry <Send size={15}/></button>{sent && <p className="form-note">This form is currently a UI preview and is not connected to an inbox or submission service.</p>}</form></section></>;
 }
 
 function Legal() {
