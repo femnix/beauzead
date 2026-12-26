@@ -220,8 +220,8 @@ function AdminDashboard({ profile }) {
   const title = active === "overview" ? "Dashboard overview" : config.title;
 
   return (
-    <div className="ad-shell">
-      <aside className={"ad-sidebar " + (mobileNav ? "open" : "")} style={{ position: "fixed", top: 0, bottom: 0, left: 0, width: 260, height: "100vh", background: "#10100e", display: "flex", flexDirection: "column", zIndex: 200, transform: "none" }}>
+    <div className="ad-shell" style={{ display: "flex", flexDirection: "row", alignItems: "stretch", width: "100%", minHeight: "100vh", margin: 0, padding: 0 }}>
+      <aside className={"ad-sidebar " + (mobileNav ? "open" : "")} style={{ position: "sticky", top: 0, alignSelf: "flex-start", flex: "0 0 260px", width: 260, height: "100vh", background: "#10100e", display: "flex", flexDirection: "column", zIndex: 20, transform: "none" }}>
         <div className="ad-brand">
           <img className="ad-brand-wordmark" src="/beauzead-wordmark.png" alt="BEAUZEAD" /><span className="ad-brand-context">ADMIN</span>
           <button className="ad-mobile-close" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18}/></button>
@@ -246,7 +246,7 @@ function AdminDashboard({ profile }) {
         </div>
       </aside>
 
-      <div className="ad-main" style={{ marginLeft: 260, width: "calc(100% - 260px)", minWidth: 0 }}>
+      <div className="ad-main" style={{ flex: "1 1 auto", width: "auto", minWidth: 0, margin: 0 }}>
         <header className="ad-topbar">
           <div className="ad-topbar-left">
             <button className="ad-menu-button" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={20}/></button>
