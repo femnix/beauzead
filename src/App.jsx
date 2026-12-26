@@ -62,7 +62,7 @@ function Header() {
     <header className="site-header">
       <div className="header-inner">
         <Link className="brand-slot" to="/" aria-label="BEAUZEAD home">
-          {/* Intentionally empty: insert the supplied company logo here when provided. */}
+          <img src="/beauzead-wordmark.png" alt="BEAUZEAD" />
         </Link>
         <nav className="desktop-nav" aria-label="Main navigation">
           {navItems.map(([label, path]) => (
@@ -91,7 +91,7 @@ function Footer() {
     <footer className="footer">
       <div className="footer-main">
         <div className="footer-brand">
-          <div className="footer-logo-space" aria-hidden="true" />
+          <img className="footer-logo" src="/beauzead-wordmark.png" alt="BEAUZEAD" />
           <p>Building businesses and creating opportunities across technology, digital commerce and future ventures.</p>
         </div>
         <div className="footer-col">
