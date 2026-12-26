@@ -5,7 +5,7 @@ import {
   ChevronRight, CircleHelp, ClipboardList, Clock3, Download, FileText,
   Filter, Gauge, GitBranch, LayoutDashboard, LockKeyhole, Menu, MoreHorizontal,
   Plus, Search, Settings, ShieldCheck, UserCog, UserRound, Users, Wallet,
-  X, ChartNoAxesCombined, Network, MapPin, Briefcase, Building, Receipt,
+  X, BarChart3, Network, MapPin, Briefcase, Building, Receipt,
   CalendarClock, LogOut
 } from "lucide-react";
 import "./AdminDashboard.css";
@@ -32,7 +32,7 @@ const navigation = [
     { id: "payroll", label: "Payroll", icon: Wallet }
   ]},
   { label: "Insights & control", items: [
-    { id: "reports", label: "Reports", icon: ChartNoAxesCombined },
+    { id: "reports", label: "Reports", icon: BarChart3 },
     { id: "audit", label: "Audit log", icon: ClipboardList },
     { id: "settings", label: "Settings", icon: Settings }
   ]}
@@ -86,7 +86,8 @@ const initialRows = {
   companies: [
     { name: "BEAUZEAD LTD", type: "Parent company", industry: "Business group", location: "United Kingdom", employees: "12", status: "Active" },
     { name: "Metric Flux Solutions", type: "Group company", industry: "Technology", location: "India", employees: "18", status: "Active" },
-    { name: "BZEAD", type: "Group company", industry: "Digital commerce", location: "United Kingdom / India", employees: "8", status: "Active" }
+    { name: "BZEAD", type: "Group company", industry: "Digital commerce", location: "United Kingdom / India", employees: "8", status: "Active" },
+  { name: "Beauzead Logistics", type: "Planned venture", industry: "Global logistics", location: "Not yet established", employees: "0", status: "Planned" }
   ],
   departments: [
     { name: "Executive", company: "BEAUZEAD LTD", head: "Olivia Bennett", members: "3", status: "Active" },
@@ -221,8 +222,7 @@ function AdminDashboard() {
     <div className="ad-shell">
       <aside className={"ad-sidebar " + (mobileNav ? "open" : "")}>
         <div className="ad-brand">
-          <div className="ad-brand-mark">B</div>
-          <div><strong>BEAUZEAD</strong><span>ADMINISTRATION</span></div>
+          <img className="ad-brand-wordmark" src="/beauzead-wordmark.png" alt="BEAUZEAD" /><span className="ad-brand-context">ADMIN</span>
           <button className="ad-mobile-close" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18}/></button>
         </div>
         <div className="ad-workspace"><span className="ad-workspace-dot" /><div><b>Group workspace</b><small>BEAUZEAD LTD</small></div><ChevronDown size={14}/></div>
@@ -265,7 +265,7 @@ function AdminDashboard() {
             <>
               <div className="ad-page-heading">
                 <div><span className="ad-eyebrow">SATURDAY, 26 DECEMBER 2026 · GROUP OVERVIEW</span><h1>Good morning, Administrator</h1><p>Here’s what’s happening across your organisation today.</p></div>
-                <div className="ad-heading-actions"><button className="ad-button secondary" onClick={() => choosePage("reports")}><ChartNoAxesCombined size={16}/> View reports</button><button className="ad-button primary" onClick={() => openModal("jobs")}><Plus size={17}/> Create job</button></div>
+                <div className="ad-heading-actions"><button className="ad-button secondary" onClick={() => choosePage("reports")}><BarChart3 size={16}/> View reports</button><button className="ad-button primary" onClick={() => openModal("jobs")}><Plus size={17}/> Create job</button></div>
               </div>
               <div className="ad-demo-note"><Activity size={15}/><span>Sample dashboard data is shown for layout preview. Connect the HR database to display live company records.</span></div>
               <section className="ad-metrics">
