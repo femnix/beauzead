@@ -3,8 +3,8 @@ import { Link, NavLink, Route, Routes, useLocation, useSearchParams } from "reac
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, Building2,
-  Check, ChevronDown, Code2, Globe2, Mail, MapPin, Menu, Network,
-  Newspaper, Package, Send, Sparkles, X
+  Check, ChevronDown, Code2, Eye, EyeOff, Globe2, LockKeyhole, Mail, MapPin, Menu, Network,
+  Newspaper, Package, Send, ShieldCheck, Sparkles, X
 } from "lucide-react";
 
 const businesses = [
