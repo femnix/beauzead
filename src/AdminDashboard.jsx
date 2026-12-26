@@ -87,7 +87,7 @@ function AdminDashboard({ profile }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [rows, setRows] = useState(() => Object.fromEntries(Object.keys(pageConfig).map(key => [key, []])));
+  const [rows] = useState(() => Object.fromEntries(Object.keys(pageConfig).map(key => [key, []])));
   const [modalOpen, setModalOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [form, setForm] = useState({});
@@ -274,7 +274,7 @@ function AdminDashboard({ profile }) {
                     {filteredRows.map((row,index) => <tr key={index}>{currentConfig.columns.map(([key]) => <td key={key}>{key==="status" || key==="stage" ? <StatusTag value={row[key]}/> : ["name","title","candidate","employee","action"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> : row[key] || "—"}</td>)}</tr>)}
                     {!filteredRows.length && <tr><td className="ca-empty" colSpan={currentConfig.columns.length}>No records available.</td></tr>}
                   </tbody></table></div>
-                  <div className="ca-table-footer"><span>Showing {filteredRows.length} of {(rows[active] || []).length} records</span><span>Preview dataset</span></div>
+                  <div className="ca-table-footer"><span>Showing {filteredRows.length} records</span></div>
                 </section>
               )}
             </>
