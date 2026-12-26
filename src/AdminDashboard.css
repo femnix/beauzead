@@ -466,3 +466,116 @@ html:has(.ad-shell), body:has(.ad-shell), #root:has(.ad-shell) { min-height:100%
   }
   .ad-shell .ad-content { padding:22px 13px 18px !important; }
 }
+
+
+/* v3 layout: normal flex shell; no fixed desktop sidebar inside animation wrappers. */
+.ad-shell {
+  display:flex !important;
+  flex-direction:row !important;
+  align-items:stretch !important;
+  position:relative !important;
+  width:100% !important;
+  max-width:none !important;
+  min-height:100vh !important;
+  margin:0 !important;
+  padding:0 !important;
+  overflow:visible !important;
+}
+.ad-shell > .ad-sidebar {
+  position:sticky !important;
+  inset:auto !important;
+  top:0 !important;
+  align-self:flex-start !important;
+  flex:0 0 260px !important;
+  display:flex !important;
+  width:260px !important;
+  height:100vh !important;
+  min-height:100vh !important;
+  max-height:100vh !important;
+  transform:none !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  background:#10100e !important;
+  z-index:20 !important;
+  overflow:hidden !important;
+}
+.ad-shell > .ad-main {
+  display:block !important;
+  flex:1 1 auto !important;
+  width:auto !important;
+  min-width:0 !important;
+  margin:0 !important;
+  overflow:visible !important;
+}
+.ad-shell .ad-content {
+  display:block !important;
+  width:100% !important;
+  max-width:none !important;
+  min-width:0 !important;
+  margin:0 !important;
+  padding:34px clamp(22px,2.5vw,48px) 28px !important;
+}
+.ad-shell .ad-overview-grid,
+.ad-shell .ad-overview-grid.lower {
+  display:grid !important;
+  grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr) !important;
+  width:100% !important;
+  min-width:0 !important;
+  gap:16px !important;
+  margin:0 0 16px !important;
+  visibility:visible !important;
+  opacity:1 !important;
+}
+.ad-shell .ad-overview-grid.lower {
+  grid-template-columns:minmax(0,1.2fr) minmax(280px,1fr) !important;
+}
+.ad-shell .ad-overview-grid > .ad-panel,
+.ad-shell .ad-quick-panel {
+  display:block !important;
+  min-width:0 !important;
+  min-height:230px !important;
+  visibility:visible !important;
+  opacity:1 !important;
+}
+.ad-shell .ad-metrics {
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:14px !important;
+}
+.ad-shell .ad-footer { display:flex !important; }
+@media(max-width:1120px) and (min-width:821px) {
+  .ad-shell > .ad-sidebar { flex-basis:230px !important; width:230px !important; }
+  .ad-shell .ad-content { padding:28px 22px 22px !important; }
+  .ad-shell .ad-overview-grid,
+  .ad-shell .ad-overview-grid.lower {
+    grid-template-columns:minmax(0,1fr) minmax(250px,.85fr) !important;
+  }
+}
+@media(max-width:820px) {
+  .ad-shell { display:block !important; }
+  .ad-shell > .ad-sidebar {
+    position:fixed !important;
+    inset:0 auto 0 0 !important;
+    top:0 !important;
+    bottom:0 !important;
+    align-self:auto !important;
+    flex:none !important;
+    width:min(290px,86vw) !important;
+    height:100dvh !important;
+    min-height:100dvh !important;
+    max-height:100dvh !important;
+    transform:translateX(-110%) !important;
+    transition:transform .25s ease !important;
+    z-index:500 !important;
+  }
+  .ad-shell > .ad-sidebar.open { transform:translateX(0) !important; }
+  .ad-shell > .ad-main { width:100% !important; margin:0 !important; }
+  .ad-shell .ad-menu-button { display:grid !important; }
+  .ad-shell .ad-content { padding:26px 18px 20px !important; }
+  .ad-shell .ad-overview-grid,
+  .ad-shell .ad-overview-grid.lower { grid-template-columns:minmax(0,1fr) !important; }
+}
+@media(max-width:560px) {
+  .ad-shell .ad-metrics { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .ad-shell .ad-content { padding:22px 13px 18px !important; }
+}
