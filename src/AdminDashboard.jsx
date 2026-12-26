@@ -1,13 +1,10 @@
 import { useMemo, useState } from "react";
 import {
-  Activity, ArrowDownRight, ArrowUpRight, Banknote, Bell, BriefcaseBusiness,
-  Building2, CalendarDays, CalendarCheck, Check, ChevronDown, ChevronLeft,
-  ChevronRight, CircleHelp, ClipboardList, Clock3, Download, FileText,
-  Filter, Gauge, GitBranch, LayoutDashboard, LockKeyhole, Menu, MoreHorizontal,
+  Activity, ArrowUpRight, Banknote, Bell,Business,2, CalendarDays, CalendarCheck, Check, ChevronDown, ChevronLeft,
+  ChevronRight, CircleHelp, ClipboardList, Clock3, Download,
+  Filter, GitBranch, LayoutDashboard, LockKeyhole, Menu, MoreHorizontal,
   Plus, Search, Settings, ShieldCheck, UserCog, UserRound, Users, Wallet,
-  X, BarChart3, Network, MapPin, Briefcase, Building, Receipt,
-  CalendarClock, LogOut
-} from "lucide-react";
+  X, BarChart3, Network } from "lucide-react";
 import "./AdminDashboard.css";
 
 const navigation = [
