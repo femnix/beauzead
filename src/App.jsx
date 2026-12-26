@@ -71,6 +71,7 @@ function Header() {
             </NavLink>
           ))}
         </nav>
+        <Link className="header-signin" to="/sign-in">Sign In</Link>
         <button className="mobile-menu-toggle" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"}>
           {open ? <X size={21} /> : <Menu size={21} />}
         </button>
@@ -78,6 +79,7 @@ function Header() {
       {open && (
         <nav className="mobile-nav" aria-label="Mobile navigation">
           {navItems.map(([label, path]) => <Link key={path} to={path} onClick={() => setOpen(false)}>{label}</Link>)}
+          <Link to="/sign-in" className="mobile-signin" onClick={() => setOpen(false)}>Sign In</Link>
         </nav>
       )}
     </header>
@@ -403,10 +405,31 @@ function Privacy() {
 }
 function NotFound() { return <section className="not-found"><Eyebrow>PAGE NOT FOUND</Eyebrow><h1>This page isn’t<br/><em>here.</em></h1><Link className="button button-dark" to="/">Return home <ArrowRight size={15}/></Link></section>; }
 
+
+function SignIn() {
+  return (
+    <>
+      <PageIntro
+        eyebrow="CORPORATE PORTAL"
+        title={<>Sign in to<br /><em>BEAUZEAD.</em></>}
+        description="Access to the BEAUZEAD corporate portal is being prepared. Sign-in functionality will be available when the group portal launches."
+      />
+      <section className="signin-section section-pad">
+        <div className="signin-card">
+          <span className="signin-mark">BEAUZEAD LTD</span>
+          <h2>Portal access is coming soon.</h2>
+          <p>The corporate sign-in service is not connected yet. Please contact us for general enquiries.</p>
+          <Link className="button button-dark" to="/contact">Contact BEAUZEAD <ArrowUpRight size={15}/></Link>
+        </div>
+      </section>
+    </>
+  );
+}
+
 function AnimatedRoutes() {
   const location = useLocation();
   return <AnimatePresence mode="wait"><motion.main key={location.pathname} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-7}} transition={{duration:.24}}><Routes location={location}>
-    <Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/businesses" element={<Businesses/>}/><Route path="/businesses/:slug" element={<BusinessDetail/>}/><Route path="/vision" element={<Vision/>}/><Route path="/careers" element={<Careers/>}/><Route path="/news" element={<News/>}/><Route path="/contact" element={<Contact/>}/><Route path="/legal" element={<Legal/>}/><Route path="/privacy" element={<Privacy/>}/><Route path="*" element={<NotFound/>}/>
+    <Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/businesses" element={<Businesses/>}/><Route path="/businesses/:slug" element={<BusinessDetail/>}/><Route path="/vision" element={<Vision/>}/><Route path="/careers" element={<Careers/>}/><Route path="/sign-in" element={<SignIn/>}/><Route path="/news" element={<News/>}/><Route path="/contact" element={<Contact/>}/><Route path="/legal" element={<Legal/>}/><Route path="/privacy" element={<Privacy/>}/><Route path="*" element={<NotFound/>}/>
   </Routes></motion.main></AnimatePresence>;
 }
 
