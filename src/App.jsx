@@ -126,15 +126,6 @@ function Eyebrow({ children }) {
   return <div className="eyebrow"><span />{children}</div>;
 }
 
-function PageIntro({ eyebrow, title, description }) {
-  return (
-    <section className="page-intro">
-      <Eyebrow>{eyebrow}</Eyebrow>
-      <h1>{title}</h1>
-      <p>{description}</p>
-    </section>
-  );
-}
 
 function BusinessCard({ business, compact = false }) {
   const Icon = business.icon;
@@ -237,7 +228,6 @@ function Home() {
 function About() {
   return (
     <>
-      <PageIntro eyebrow="ABOUT BEAUZEAD" title={<>A group built<br /><em>for what’s next.</em></>} description="BEAUZEAD LTD is a parent company bringing together businesses across technology and digital commerce, with a long-term outlook on new opportunities." />
       <section className="content-split section-pad">
         <div><Eyebrow>OUR COMPANY</Eyebrow><h2>Independent businesses.<br /><em>Shared direction.</em></h2></div>
         <div className="prose"><p>We are building a portfolio of businesses with their own focus, capabilities and customers. Our role is to provide a shared direction while allowing each business to concentrate on what it does best.</p><p>Today, the group’s portfolio includes technology and digital commerce. We are also exploring future opportunities in global logistics.</p></div>
@@ -261,7 +251,6 @@ function About() {
 function Businesses() {
   return (
     <>
-      <PageIntro eyebrow="OUR BUSINESSES" title={<>A portfolio of<br /><em>possibilities.</em></>} description="Our businesses operate across distinct areas, connected by a shared commitment to progress, customer value and long-term development." />
       <section className="businesses-page section-pad">
         {businesses.map((b) => {
           const Icon = b.icon;
@@ -283,11 +272,11 @@ function BusinessDetail() {
   const business = businesses.find((b) => b.id === slug);
   if (!business) return <NotFound />;
   const Icon = business.icon;
-  return <><PageIntro eyebrow={business.category.toUpperCase()} title={<>{business.name}<br /><em>{business.status === "Planned venture" ? "A future direction." : "A BEAUZEAD business."}</em></>} description={business.detail} /><section className="detail-section section-pad"><div className="detail-icon"><Icon size={34} /></div><div><Eyebrow>FOCUS AREAS</Eyebrow><h2>Areas of <em>focus.</em></h2><ul className="detail-list">{business.services.map(s => <li key={s}><Check size={15}/>{s}</li>)}</ul>{business.url && <a className="button button-dark" href={business.url} target="_blank" rel="noreferrer">Visit website <ArrowUpRight size={15}/></a>}{!business.url && (business.status === "Planned venture" ? <span className="coming-soon">PLANNED VENTURE · NOT YET OPERATING</span> : <span className="detail-note">Official website details will be added here.</span>)}</div></section></>;
+  return <><em>{business.status === "Planned venture" ? "A future direction." : "A BEAUZEAD business."}</em></>} description={business.detail} /><section className="detail-section section-pad"><div className="detail-icon"><Icon size={34} /></div><div><Eyebrow>FOCUS AREAS</Eyebrow><h2>Areas of <em>focus.</em></h2><ul className="detail-list">{business.services.map(s => <li key={s}><Check size={15}/>{s}</li>)}</ul>{business.url && <a className="button button-dark" href={business.url} target="_blank" rel="noreferrer">Visit website <ArrowUpRight size={15}/></a>}{!business.url && (business.status === "Planned venture" ? <span className="coming-soon">PLANNED VENTURE · NOT YET OPERATING</span> : <span className="detail-note">Official website details will be added here.</span>)}</div></section></>;
 }
 
 function Vision() {
-  return <><PageIntro eyebrow="OUR VISION" title={<>A wider view.<br /><em>A thoughtful future.</em></>} description="We see opportunity in businesses that solve real problems, make useful services more accessible and connect people with new possibilities." /><section className="vision-cards section-pad"><div><Sparkles/><span>01</span><h3>Build useful things</h3><p>Focus on products and services that create practical value.</p></div><div><Network/><span>02</span><h3>Connect capabilities</h3><p>Bring different strengths together while respecting each business’s identity.</p></div><div><Globe2/><span>03</span><h3>Think beyond borders</h3><p>Explore opportunities in new markets with care and discipline.</p></div></section><section className="dark-statement"><Eyebrow>THE ROAD AHEAD</Eyebrow><h2>Ambition is a direction.<br /><em>Progress is the work.</em></h2></section></>;
+  return <><em>A thoughtful future.</em></>} description="We see opportunity in businesses that solve real problems, make useful services more accessible and connect people with new possibilities." /><section className="vision-cards section-pad"><div><Sparkles/><span>01</span><h3>Build useful things</h3><p>Focus on products and services that create practical value.</p></div><div><Network/><span>02</span><h3>Connect capabilities</h3><p>Bring different strengths together while respecting each business’s identity.</p></div><div><Globe2/><span>03</span><h3>Think beyond borders</h3><p>Explore opportunities in new markets with care and discipline.</p></div></section><section className="dark-statement"><Eyebrow>THE ROAD AHEAD</Eyebrow><h2>Ambition is a direction.<br /><em>Progress is the work.</em></h2></section></>;
 }
 
 // Add published vacancies here. Pagination is URL-driven with /careers?page=2.
@@ -315,11 +304,6 @@ function Careers() {
 
   return (
     <>
-      <PageIntro
-        eyebrow="CAREERS"
-        title={<>Make your next move<br /><em>with us.</em></>}
-        description="A central place to discover opportunities across the BEAUZEAD business group. Each vacancy will clearly identify the business and employing entity."
-      />
       <section className="careers-intro section-pad">
         <div>
           <Eyebrow>WORK ACROSS OUR GROUP</Eyebrow>
@@ -383,7 +367,7 @@ function Careers() {
   );
 }
 function News() {
-  return <><PageIntro eyebrow="NEWSROOM" title={<>Updates from<br /><em>our group.</em></>} description="Company announcements, business developments and important updates from across BEAUZEAD LTD." /><section className="news-empty section-pad"><Newspaper size={30}/><Eyebrow>THE NEWSROOM</Eyebrow><h2>Stories worth<br /><em>sharing, soon.</em></h2><p>There are no published announcements yet. Check back as our businesses and initiatives develop.</p></section></>;
+  return <><em>our group.</em></>} description="Company announcements, business developments and important updates from across BEAUZEAD LTD." /><section className="news-empty section-pad"><Newspaper size={30}/><Eyebrow>THE NEWSROOM</Eyebrow><h2>Stories worth<br /><em>sharing, soon.</em></h2><p>There are no published announcements yet. Check back as our businesses and initiatives develop.</p></section></>;
 }
 
 function Contact() {
@@ -401,14 +385,14 @@ function Contact() {
     e.preventDefault();
     setSent(true);
   };
-  return <><PageIntro eyebrow="CONTACT" title={<>Start a<br /><em>conversation.</em></>} description="For corporate enquiries, business partnerships or general questions, use the details and form below." /><section className="contact-section section-pad"><div className="contact-info"><Eyebrow>GET IN TOUCH</Eyebrow><h2>We welcome<br /><em>good conversations.</em></h2><div className="contact-method"><Mail/><div><small>CORPORATE EMAIL</small><span>Contact details will be published here.</span></div></div><div className="contact-method"><Building2/><div><small>COMPANY</small><span>BEAUZEAD LTD · United Kingdom</span></div></div><div className="contact-method"><MapPin/><div><small>REGISTERED OFFICE</small><span>Wellingborough, England, United Kingdom</span></div></div></div><form className="contact-form" onSubmit={submit}><label>Your name<input name="name" value={form.name} onChange={update} required placeholder="Full name"/></label><label>Email address<input name="email" type="email" value={form.email} onChange={update} required placeholder="you@example.com"/></label><label>Enquiry type<select name="subject" value={form.subject} onChange={update}><option>General enquiry</option><option>Portal account access</option><option>Business partnership</option><option>Media enquiry</option><option>Careers enquiry</option></select></label><label>Message<textarea name="message" rows="5" value={form.message} onChange={update} required placeholder="How can we help?"/></label><button className="button button-dark" type="submit">Send enquiry <Send size={15}/></button>{sent && <p className="form-note">This form is currently a UI preview and is not connected to an inbox or submission service.</p>}</form></section></>;
+  return <><em>conversation.</em></>} description="For corporate enquiries, business partnerships or general questions, use the details and form below." /><section className="contact-section section-pad"><div className="contact-info"><Eyebrow>GET IN TOUCH</Eyebrow><h2>We welcome<br /><em>good conversations.</em></h2><div className="contact-method"><Mail/><div><small>CORPORATE EMAIL</small><span>Contact details will be published here.</span></div></div><div className="contact-method"><Building2/><div><small>COMPANY</small><span>BEAUZEAD LTD · United Kingdom</span></div></div><div className="contact-method"><MapPin/><div><small>REGISTERED OFFICE</small><span>Wellingborough, England, United Kingdom</span></div></div></div><form className="contact-form" onSubmit={submit}><label>Your name<input name="name" value={form.name} onChange={update} required placeholder="Full name"/></label><label>Email address<input name="email" type="email" value={form.email} onChange={update} required placeholder="you@example.com"/></label><label>Enquiry type<select name="subject" value={form.subject} onChange={update}><option>General enquiry</option><option>Portal account access</option><option>Business partnership</option><option>Media enquiry</option><option>Careers enquiry</option></select></label><label>Message<textarea name="message" rows="5" value={form.message} onChange={update} required placeholder="How can we help?"/></label><button className="button button-dark" type="submit">Send enquiry <Send size={15}/></button>{sent && <p className="form-note">This form is currently a UI preview and is not connected to an inbox or submission service.</p>}</form></section></>;
 }
 
 function Legal() {
-  return <><PageIntro eyebrow="LEGAL INFORMATION" title={<>Company<br /><em>information.</em></>} description="Important corporate information and website disclosures."/><section className="legal-section section-pad"><h2>BEAUZEAD LTD</h2><p>Registered in England and Wales. Company number: 16766954.</p><p>Registered office: 86 Stanwell Way, Wellingborough, NN8 3DL, United Kingdom.</p><p>Business and subsidiary descriptions on this website should be read alongside the legal disclosures of the relevant operating entity.</p><p>For privacy, data protection and website terms, contact the company before relying on this website for legal notices. Full policies must be approved and published before collecting personal information through production forms.</p></section></>;
+  return <><em>information.</em></>} description="Important corporate information and website disclosures."/><section className="legal-section section-pad"><h2>BEAUZEAD LTD</h2><p>Registered in England and Wales. Company number: 16766954.</p><p>Registered office: 86 Stanwell Way, Wellingborough, NN8 3DL, United Kingdom.</p><p>Business and subsidiary descriptions on this website should be read alongside the legal disclosures of the relevant operating entity.</p><p>For privacy, data protection and website terms, contact the company before relying on this website for legal notices. Full policies must be approved and published before collecting personal information through production forms.</p></section></>;
 }
 function Privacy() {
-  return <><PageIntro eyebrow="PRIVACY" title={<>Your information<br /><em>matters.</em></>} description="This page is a publication placeholder. A complete privacy notice must be approved before production data collection begins."/><section className="legal-section section-pad"><h2>Privacy notice pending</h2><p>The final notice should explain what personal information is collected, why it is used, lawful bases, retention, service providers, international transfers and how individuals can exercise their rights.</p></section></>;
+  return <><em>matters.</em></>} description="This page is a publication placeholder. A complete privacy notice must be approved before production data collection begins."/><section className="legal-section section-pad"><h2>Privacy notice pending</h2><p>The final notice should explain what personal information is collected, why it is used, lawful bases, retention, service providers, international transfers and how individuals can exercise their rights.</p></section></>;
 }
 function NotFound() { return <section className="not-found"><Eyebrow>PAGE NOT FOUND</Eyebrow><h1>This page isn’t<br/><em>here.</em></h1><Link className="button button-dark" to="/">Return home <ArrowRight size={15}/></Link></section>; }
 
