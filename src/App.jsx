@@ -17,7 +17,7 @@ const businesses = [
     detail: "Metric Flux Solutions is the group's technology business, focused on software engineering and digital transformation.",
     services: ["Web application development", "Mobile application development", "E-commerce solutions", "AI-powered products", "UI/UX and digital experiences"],
     icon: Code2,
-    url: "https://metricfluxsolutions.com",
+    url: null,
     number: "01",
   },
   {
@@ -150,7 +150,7 @@ function BusinessCard({ business, compact = false }) {
       <p>{business.description}</p>
       {business.url
         ? <a className="text-link" href={business.url} target="_blank" rel="noreferrer">Explore business <ArrowUpRight size={15} /></a>
-        : <Link className="text-link" to="/businesses/beauzead-logistics">Explore planned venture <ArrowRight size={15} /></Link>}
+        : <Link className="text-link" to={`/businesses/${business.id}`}>View business profile <ArrowRight size={15} /></Link>}
     </article>
   );
 }
@@ -269,7 +269,7 @@ function Businesses() {
             <div className="business-row-number">{b.number}</div>
             <div className="business-row-icon"><Icon size={25} strokeWidth={1.4} /></div>
             <div className="business-row-main"><span className="business-category">{b.category} · {b.status}</span><h2>{b.name}</h2><p>{b.detail}</p><ul>{b.services.map((s) => <li key={s}><Check size={13} />{s}</li>)}</ul></div>
-            <div className="business-row-action">{b.url ? <a href={b.url} target="_blank" rel="noreferrer" className="round-link" aria-label={`Visit ${b.name}`}><ArrowUpRight size={18} /></a> : <span className="coming-soon">COMING SOON</span>}</div>
+            <div className="business-row-action">{b.url ? <a href={b.url} target="_blank" rel="noreferrer" className="round-link" aria-label={`Visit ${b.name}`}><ArrowUpRight size={18} /></a> : b.status === "Planned venture" ? <span className="coming-soon">COMING SOON</span> : <Link to={`/businesses/${b.id}`} className="round-link" aria-label={`View ${b.name}`}><ArrowRight size={18} /></Link>}</div>
           </article>;
         })}
       </section>
@@ -283,7 +283,7 @@ function BusinessDetail() {
   const business = businesses.find((b) => b.id === slug);
   if (!business) return <NotFound />;
   const Icon = business.icon;
-  return <><PageIntro eyebrow={business.category.toUpperCase()} title={<>{business.name}<br /><em>{business.status === "Planned venture" ? "A future direction." : "A BEAUZEAD business."}</em></>} description={business.detail} /><section className="detail-section section-pad"><div className="detail-icon"><Icon size={34} /></div><div><Eyebrow>FOCUS AREAS</Eyebrow><h2>Areas of <em>focus.</em></h2><ul className="detail-list">{business.services.map(s => <li key={s}><Check size={15}/>{s}</li>)}</ul>{business.url && <a className="button button-dark" href={business.url} target="_blank" rel="noreferrer">Visit website <ArrowUpRight size={15}/></a>}{!business.url && <span className="coming-soon">PLANNED VENTURE · NOT YET OPERATING</span>}</div></section></>;
+  return <><PageIntro eyebrow={business.category.toUpperCase()} title={<>{business.name}<br /><em>{business.status === "Planned venture" ? "A future direction." : "A BEAUZEAD business."}</em></>} description={business.detail} /><section className="detail-section section-pad"><div className="detail-icon"><Icon size={34} /></div><div><Eyebrow>FOCUS AREAS</Eyebrow><h2>Areas of <em>focus.</em></h2><ul className="detail-list">{business.services.map(s => <li key={s}><Check size={15}/>{s}</li>)}</ul>{business.url && <a className="button button-dark" href={business.url} target="_blank" rel="noreferrer">Visit website <ArrowUpRight size={15}/></a>}{!business.url && (business.status === "Planned venture" ? <span className="coming-soon">PLANNED VENTURE · NOT YET OPERATING</span> : <span className="detail-note">Official website details will be added here.</span>)}</div></section></>;
 }
 
 function Vision() {
