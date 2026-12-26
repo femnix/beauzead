@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -496,6 +496,15 @@ function SignIn({ portalRole = "employee" }) {
 
 function AnimatedRoutes() {
   const location = useLocation();
+
+  // Every route or query-string navigation starts at the top of the page.
+  // This also covers browser back/forward navigation and careers pagination.
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [location.pathname, location.search]);
+
   return <AnimatePresence mode="wait"><motion.main key={location.pathname} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-7}} transition={{duration:.24}}><Routes location={location}>
     <Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/businesses" element={<Businesses/>}/><Route path="/businesses/:slug" element={<BusinessDetail/>}/><Route path="/vision" element={<Vision/>}/><Route path="/careers" element={<Careers/>}/><Route path="/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employee/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employer/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/admin/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/news" element={<News/>}/><Route path="/contact" element={<Contact/>}/><Route path="/legal" element={<Legal/>}/><Route path="/privacy" element={<Privacy/>}/><Route path="*" element={<NotFound/>}/>
   </Routes></motion.main></AnimatePresence>;
