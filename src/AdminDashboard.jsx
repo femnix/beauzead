@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
+import { supabase } from "./supabase";
 import {
   Activity, ArrowUpRight, Banknote, Bell, BriefcaseBusiness, Building2,
   CalendarDays, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight,
   CircleHelp, ClipboardList, Clock3, Download, Filter, GitBranch,
   LayoutDashboard, LockKeyhole, Menu, MoreHorizontal, Plus, Search, Settings,
-  ShieldCheck, UserCog, UserRound, Users, Wallet, X, BarChart3, Network
+  ShieldCheck, UserCog, UserRound, Users, Wallet, X, BarChart3, Network, LogOut
 } from "lucide-react";
 import "./AdminDashboard.css";
 
@@ -160,7 +161,7 @@ function StatusPill({ value }) {
   return <span className={"ad-status " + tone}><i />{value || "—"}</span>;
 }
 
-function AdminDashboard() {
+function AdminDashboard({ profile }) {
   const [active, setActive] = useState("overview");
   const [query, setQuery] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
@@ -169,6 +170,8 @@ function AdminDashboard() {
   const [form, setForm] = useState({});
   const [toast, setToast] = useState("");
   const [rows, setRows] = useState(initialRows);
+  const roleLabel = (profile?.role_code || "super_admin").replaceAll("_", " ");
+  const signOut = async () => { await supabase.auth.signOut(); window.location.assign("/admin/sign-in"); };
 
   const config = pageConfig[active];
   const activeNav = navigation.flatMap(group => group.items).find(item => item.id === active);
@@ -239,7 +242,7 @@ function AdminDashboard() {
         </nav>
         <div className="ad-sidebar-bottom">
           <div className="ad-help"><CircleHelp size={17}/><div><b>Need assistance?</b><span>Visit help centre</span></div><ArrowUpRight size={14}/></div>
-          <div className="ad-profile"><div className="ad-avatar">AD</div><div><b>Administrator</b><small>Group admin</small></div><MoreHorizontal size={18}/></div>
+          <div className="ad-profile"><div className="ad-avatar">AD</div><div><b>{profile?.full_name || "Administrator"}</b><small>{roleLabel}</small></div><button className="ad-profile-logout" onClick={signOut} aria-label="Sign out"><LogOut size={15}/></button></div>
         </div>
       </aside>
 
@@ -253,7 +256,8 @@ function AdminDashboard() {
             <span className="ad-preview-label"><i /> Preview environment</span>
             <button className={"ad-icon-button " + (notificationOpen ? "active" : "")} onClick={() => setNotificationOpen(!notificationOpen)} aria-label="Notifications"><Bell size={18}/><i /></button>
             <div className="ad-topbar-divider" />
-            <div className="ad-top-user"><div className="ad-avatar small">AD</div><div><b>Administrator</b><small>Group admin</small></div><ChevronDown size={14}/></div>
+            <div className="ad-top-user"><div className="ad-avatar small">AD</div><div><b>{profile?.full_name || "Administrator"}</b><small>{roleLabel}</small></div></div>
+            <button className="ad-signout" onClick={signOut} title="Sign out"><LogOut size={15}/> Sign out</button>
             {notificationOpen && <div className="ad-notification-popover"><b>Notifications</b><p><span />3 interviews need attention.</p><p><span />1 role is awaiting approval.</p><p><span />Payroll review is pending.</p></div>}
           </div>
         </header>
@@ -262,7 +266,7 @@ function AdminDashboard() {
           {active === "overview" ? (
             <>
               <div className="ad-page-heading">
-                <div><span className="ad-eyebrow">SATURDAY, 26 DECEMBER 2026 · GROUP OVERVIEW</span><h1>Good morning, Administrator</h1><p>Here’s what’s happening across your organisation today.</p></div>
+                <div><span className="ad-eyebrow">SATURDAY, 26 DECEMBER 2026 · GROUP OVERVIEW</span><h1>Welcome, {profile?.full_name || "Administrator"}</h1><p>Here’s what’s happening across your organisation today.</p></div>
                 <div className="ad-heading-actions"><button className="ad-button secondary" onClick={() => choosePage("reports")}><BarChart3 size={16}/> View reports</button><button className="ad-button primary" onClick={() => openModal("jobs")}><Plus size={17}/> Create job</button></div>
               </div>
               <div className="ad-demo-note"><Activity size={15}/><span>Sample dashboard data is shown for layout preview. Connect the HR database to display live company records.</span></div>
