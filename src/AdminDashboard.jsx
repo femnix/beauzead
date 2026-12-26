@@ -221,7 +221,7 @@ function AdminDashboard({ profile }) {
 
   return (
     <div className="ad-shell">
-      <aside className={"ad-sidebar " + (mobileNav ? "open" : "")}>
+      <aside className={"ad-sidebar " + (mobileNav ? "open" : "")} style={{ position: "fixed", top: 0, bottom: 0, left: 0, width: 260, height: "100vh", background: "#10100e", display: "flex", flexDirection: "column", zIndex: 200, transform: "none" }}>
         <div className="ad-brand">
           <img className="ad-brand-wordmark" src="/beauzead-wordmark.png" alt="BEAUZEAD" /><span className="ad-brand-context">ADMIN</span>
           <button className="ad-mobile-close" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18}/></button>
@@ -246,7 +246,7 @@ function AdminDashboard({ profile }) {
         </div>
       </aside>
 
-      <div className="ad-main">
+      <div className="ad-main" style={{ marginLeft: 260, width: "calc(100% - 260px)", minWidth: 0 }}>
         <header className="ad-topbar">
           <div className="ad-topbar-left">
             <button className="ad-menu-button" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={20}/></button>
@@ -273,8 +273,8 @@ function AdminDashboard({ profile }) {
               <section className="ad-metrics">
                 {metricCards.map(card => { const Icon = card.icon; return <article className="ad-metric-card" key={card.label}><div className="ad-metric-top"><span>{card.label}</span><Icon size={18}/></div><strong>{card.value}</strong><small>{card.change}</small></article>; })}
               </section>
-              <section className="ad-overview-grid">
-                <article className="ad-panel ad-hiring-panel">
+              <section className="ad-overview-grid" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.3fr) minmax(280px, 1fr)", gap: 16, marginBottom: 16, width: "100%" }}>
+                <article className="ad-panel ad-hiring-panel" style={{ display: "block", minHeight: 250, visibility: "visible" }}>
                   <div className="ad-panel-heading"><div><span className="ad-eyebrow">RECRUITMENT</span><h2>Hiring activity</h2></div><button className="ad-link-button" onClick={() => choosePage("jobs")}>View vacancies <ArrowUpRight size={14}/></button></div>
                   <div className="ad-hiring-summary"><div><strong>53</strong><span>Total applicants</span></div><div><strong>08</strong><span>Interviews</span></div><div><strong>03</strong><span>Open roles</span></div></div>
                   <div className="ad-chart">
@@ -282,12 +282,12 @@ function AdminDashboard({ profile }) {
                   </div>
                   <div className="ad-chart-caption"><span><i className="gold-dot"/>Applications received</span><small>Last 6 months · illustrative</small></div>
                 </article>
-                <article className="ad-panel ad-pipeline-panel">
+                <article className="ad-panel ad-pipeline-panel" style={{ display: "block", minHeight: 250, visibility: "visible" }}>
                   <div className="ad-panel-heading"><div><span className="ad-eyebrow">TALENT PIPELINE</span><h2>Candidate stages</h2></div><button className="ad-more-button" onClick={() => choosePage("candidates")} aria-label="View candidates"><ArrowUpRight size={16}/></button></div>
                   {[["New applications",24,"#c6a15b"],["Screening",14,"#a8a39a"],["Interview",9,"#8f9b8d"],["Offer stage",3,"#7e8b7a"]].map(([label,value,color]) => <div className="ad-pipeline-row" key={label}><div><span>{label}</span><b>{value}</b></div><div className="ad-progress"><i style={{width:(value/24*100)+"%",background:color}}/></div></div>)}
                 </article>
               </section>
-              <section className="ad-overview-grid lower">
+              <section className="ad-overview-grid lower" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.2fr) minmax(280px, 1fr)", gap: 16, marginBottom: 16, width: "100%" }}>
                 <article className="ad-panel">
                   <div className="ad-panel-heading"><div><span className="ad-eyebrow">UPCOMING</span><h2>Next interviews</h2></div><button className="ad-link-button" onClick={() => choosePage("interviews")}>View calendar <ArrowUpRight size={14}/></button></div>
                   <div className="ad-mini-list">
@@ -301,7 +301,7 @@ function AdminDashboard({ profile }) {
                   <div className="ad-payroll-progress"><span style={{width:"33%"}}/></div>
                 </article>
               </section>
-              <section className="ad-panel ad-quick-panel">
+              <section className="ad-panel ad-quick-panel" style={{ display: "block", visibility: "visible", marginBottom: 16 }}>
                 <div className="ad-panel-heading"><div><span className="ad-eyebrow">SHORTCUTS</span><h2>Quick actions</h2></div></div>
                 <div className="ad-quick-actions">
                   <button onClick={() => openModal("employees")}><UserRound/><span><b>Add employee</b><small>Create an employee record</small></span><ArrowUpRight/></button>
