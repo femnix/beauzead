@@ -179,7 +179,7 @@ function AdminDashboard({ profile }) {
               return (
                 <button key={item.id} type="button" className={"ca-nav-link " + (active === item.id ? "active" : "")} onClick={() => choosePage(item.id)} aria-current={active === item.id ? "page" : undefined}>
                   <Icon size={17} strokeWidth={1.8}/><span>{item.label}</span>
-                  {item.id === "interviews" && }
+
                 </button>
               );
             })}
