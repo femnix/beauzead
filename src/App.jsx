@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Link, NavLink, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, Building2,
@@ -49,6 +49,7 @@ const businesses = [
 const navItems = [
   ["Home", "/"],
   ["Businesses", "/businesses"],
+  ["Careers", "/careers"],
   ["About", "/about"],
   ["News", "/news"],
   ["Contact", "/contact"],
@@ -56,7 +57,6 @@ const navItems = [
 
 function Header() {
   const [open, setOpen] = useState(false);
-  const location = useLocation();
 
   return (
     <header className="site-header">
@@ -71,7 +71,6 @@ function Header() {
             </NavLink>
           ))}
         </nav>
-        <Link className="header-cta" to="/careers">Apply to work <ArrowUpRight size={13} /></Link>
         <button className="mobile-menu-toggle" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"}>
           {open ? <X size={21} /> : <Menu size={21} />}
         </button>
@@ -79,7 +78,6 @@ function Header() {
       {open && (
         <nav className="mobile-nav" aria-label="Mobile navigation">
           {navItems.map(([label, path]) => <Link key={path} to={path} onClick={() => setOpen(false)}>{label}</Link>)}
-          <Link to="/careers" className="mobile-careers" onClick={() => setOpen(false)}>Apply to work <ArrowUpRight size={15} /></Link>
         </nav>
       )}
     </header>
@@ -290,14 +288,98 @@ function Vision() {
   return <><PageIntro eyebrow="OUR VISION" title={<>A wider view.<br /><em>A thoughtful future.</em></>} description="We see opportunity in businesses that solve real problems, make useful services more accessible and connect people with new possibilities." /><section className="vision-cards section-pad"><div><Sparkles/><span>01</span><h3>Build useful things</h3><p>Focus on products and services that create practical value.</p></div><div><Network/><span>02</span><h3>Connect capabilities</h3><p>Bring different strengths together while respecting each business’s identity.</p></div><div><Globe2/><span>03</span><h3>Think beyond borders</h3><p>Explore opportunities in new markets with care and discipline.</p></div></section><section className="dark-statement"><Eyebrow>THE ROAD AHEAD</Eyebrow><h2>Ambition is a direction.<br /><em>Progress is the work.</em></h2></section></>;
 }
 
-const jobs = [
-  { title: "No current vacancies", department: "Group-wide", type: "Updates", location: "Multiple locations", note: "There are no confirmed vacancies published at this time. Please check back for future opportunities." }
-];
+// Add published vacancies here. Pagination is URL-driven with /careers?page=2.
+const jobs = [];
+const JOBS_PER_PAGE = 6;
 
 function Careers() {
-  return <><PageIntro eyebrow="CAREERS" title={<>Make your next move<br /><em>with us.</em></>} description="A central place to discover opportunities across the BEAUZEAD business group. Each vacancy will clearly identify the business and employing entity." /><section className="careers-intro section-pad"><div><Eyebrow>WORK ACROSS OUR GROUP</Eyebrow><h2>Different paths.<br /><em>Shared ambition.</em></h2><p>As our businesses develop, so do the opportunities to work across technology, commerce, operations and future ventures.</p></div><div className="career-facts"><div><BriefcaseBusiness/><b>Group-wide opportunities</b><span>One place to explore roles across our businesses.</span></div><div><Globe2/><b>Different work settings</b><span>Location and work arrangements will be stated in each listing.</span></div></div></section><section className="jobs-section section-pad"><div className="section-heading"><div><Eyebrow>OPEN POSITIONS</Eyebrow><h2>Find your <em>opportunity.</em></h2></div><span className="job-count">0 OPEN ROLES</span></div><div className="no-jobs"><span><BriefcaseBusiness size={23}/></span><h3>No open positions right now</h3><p>We are not currently advertising vacancies. Please revisit this page for future openings.</p><Link to="/contact" className="text-link">Make a general enquiry <ArrowUpRight size={15}/></Link></div></section></>;
-}
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedPage = Number.parseInt(searchParams.get("page") || "1", 10);
+  const safeRequestedPage = Number.isFinite(requestedPage) ? Math.max(1, requestedPage) : 1;
+  const totalPages = Math.max(1, Math.ceil(jobs.length / JOBS_PER_PAGE));
+  const currentPage = Math.min(safeRequestedPage, totalPages);
+  const visibleJobs = jobs.slice((currentPage - 1) * JOBS_PER_PAGE, currentPage * JOBS_PER_PAGE);
 
+  useEffect(() => {
+    if (searchParams.has("page") && String(currentPage) !== searchParams.get("page")) {
+      const nextParams = new URLSearchParams(searchParams);
+      if (currentPage === 1) nextParams.delete("page");
+      else nextParams.set("page", String(currentPage));
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [currentPage, searchParams, setSearchParams]);
+
+  const pageUrl = (page) => page === 1 ? "/careers" : `/careers?page=${page}`;
+
+  return (
+    <>
+      <PageIntro
+        eyebrow="CAREERS"
+        title={<>Make your next move<br /><em>with us.</em></>}
+        description="A central place to discover opportunities across the BEAUZEAD business group. Each vacancy will clearly identify the business and employing entity."
+      />
+      <section className="careers-intro section-pad">
+        <div>
+          <Eyebrow>WORK ACROSS OUR GROUP</Eyebrow>
+          <h2>Different paths.<br /><em>Shared ambition.</em></h2>
+          <p>As our businesses develop, so do the opportunities to work across technology, commerce, operations and future ventures.</p>
+        </div>
+        <div className="career-facts">
+          <div><BriefcaseBusiness/><b>Group-wide opportunities</b><span>One place to explore roles across our businesses.</span></div>
+          <div><Globe2/><b>Different work settings</b><span>Location and work arrangements will be stated in each listing.</span></div>
+        </div>
+      </section>
+      <section className="jobs-section section-pad">
+        <div className="section-heading">
+          <div><Eyebrow>OPEN POSITIONS</Eyebrow><h2>Find your <em>opportunity.</em></h2></div>
+          <span className="job-count">{jobs.length} OPEN {jobs.length === 1 ? "ROLE" : "ROLES"}</span>
+        </div>
+
+        {jobs.length === 0 ? (
+          <div className="no-jobs">
+            <span><BriefcaseBusiness size={23}/></span>
+            <h3>No open positions right now</h3>
+            <p>We are not currently advertising vacancies. Please revisit this page for future opportunities.</p>
+            <Link to="/contact" className="text-link">Make a general enquiry <ArrowUpRight size={15}/></Link>
+          </div>
+        ) : (
+          <>
+            <div className="jobs-list">
+              {visibleJobs.map((job) => (
+                <article className="job-card" key={job.id}>
+                  <div className="job-card-meta">
+                    <span>{job.company}</span><span>{job.department}</span><span>{job.location}</span><span>{job.employmentType}</span>
+                  </div>
+                  <h3>{job.title}</h3>
+                  <p>{job.summary}</p>
+                  <Link className="text-link" to={`/contact?subject=${encodeURIComponent(`Careers enquiry: ${job.title}`)}`}>Enquire about this role <ArrowUpRight size={15}/></Link>
+                </article>
+              ))}
+            </div>
+            {totalPages > 1 && (
+              <nav className="job-pagination" aria-label="Careers pages">
+                <Link className={currentPage === 1 ? "page-control disabled" : "page-control"}
+                  to={pageUrl(Math.max(1, currentPage - 1))}
+                  aria-disabled={currentPage === 1}
+                  tabIndex={currentPage === 1 ? -1 : 0}>Previous</Link>
+                <div className="page-numbers">
+                  {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
+                    <Link key={page} className={page === currentPage ? "page-number current" : "page-number"}
+                      to={pageUrl(page)} aria-current={page === currentPage ? "page" : undefined}>{page}</Link>
+                  ))}
+                </div>
+                <Link className={currentPage === totalPages ? "page-control disabled" : "page-control"}
+                  to={pageUrl(Math.min(totalPages, currentPage + 1))}
+                  aria-disabled={currentPage === totalPages}
+                  tabIndex={currentPage === totalPages ? -1 : 0}>Next</Link>
+              </nav>
+            )}
+          </>
+        )}
+      </section>
+    </>
+  );
+}
 function News() {
   return <><PageIntro eyebrow="NEWSROOM" title={<>Updates from<br /><em>our group.</em></>} description="Company announcements, business developments and important updates from across BEAUZEAD LTD." /><section className="news-empty section-pad"><Newspaper size={30}/><Eyebrow>THE NEWSROOM</Eyebrow><h2>Stories worth<br /><em>sharing, soon.</em></h2><p>There are no published announcements yet. Check back as our businesses and initiatives develop.</p></section></>;
 }
