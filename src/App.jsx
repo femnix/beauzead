@@ -387,14 +387,21 @@ function News() {
 }
 
 function Contact() {
+  const [searchParams] = useSearchParams();
+  const hasPortalRequest = searchParams.get("subject") === "Portal account access";
   const [sent, setSent] = useState(false);
-  const [form, setForm] = useState({ name: "", email: "", subject: "General enquiry", message: "" });
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    subject: hasPortalRequest ? "Portal account access" : "General enquiry",
+    message: hasPortalRequest ? "I need assistance with access to the BEAUZEAD portal." : ""
+  });
   const update = (e) => setForm({ ...form, [e.target.name]: e.target.value });
   const submit = (e) => {
     e.preventDefault();
     setSent(true);
   };
-  return <><PageIntro eyebrow="CONTACT" title={<>Start a<br /><em>conversation.</em></>} description="For corporate enquiries, business partnerships or general questions, use the details and form below." /><section className="contact-section section-pad"><div className="contact-info"><Eyebrow>GET IN TOUCH</Eyebrow><h2>We welcome<br /><em>good conversations.</em></h2><div className="contact-method"><Mail/><div><small>CORPORATE EMAIL</small><span>Contact details will be published here.</span></div></div><div className="contact-method"><Building2/><div><small>COMPANY</small><span>BEAUZEAD LTD · United Kingdom</span></div></div><div className="contact-method"><MapPin/><div><small>REGISTERED OFFICE</small><span>Wellingborough, England, United Kingdom</span></div></div></div><form className="contact-form" onSubmit={submit}><label>Your name<input name="name" value={form.name} onChange={update} required placeholder="Full name"/></label><label>Email address<input name="email" type="email" value={form.email} onChange={update} required placeholder="you@example.com"/></label><label>Enquiry type<select name="subject" value={form.subject} onChange={update}><option>General enquiry</option><option>Business partnership</option><option>Media enquiry</option><option>Careers enquiry</option></select></label><label>Message<textarea name="message" rows="5" value={form.message} onChange={update} required placeholder="How can we help?"/></label><button className="button button-dark" type="submit">Send enquiry <Send size={15}/></button>{sent && <p className="form-note">This form is currently a UI preview and is not connected to an inbox or submission service.</p>}</form></section></>;
+  return <><PageIntro eyebrow="CONTACT" title={<>Start a<br /><em>conversation.</em></>} description="For corporate enquiries, business partnerships or general questions, use the details and form below." /><section className="contact-section section-pad"><div className="contact-info"><Eyebrow>GET IN TOUCH</Eyebrow><h2>We welcome<br /><em>good conversations.</em></h2><div className="contact-method"><Mail/><div><small>CORPORATE EMAIL</small><span>Contact details will be published here.</span></div></div><div className="contact-method"><Building2/><div><small>COMPANY</small><span>BEAUZEAD LTD · United Kingdom</span></div></div><div className="contact-method"><MapPin/><div><small>REGISTERED OFFICE</small><span>Wellingborough, England, United Kingdom</span></div></div></div><form className="contact-form" onSubmit={submit}><label>Your name<input name="name" value={form.name} onChange={update} required placeholder="Full name"/></label><label>Email address<input name="email" type="email" value={form.email} onChange={update} required placeholder="you@example.com"/></label><label>Enquiry type<select name="subject" value={form.subject} onChange={update}><option>General enquiry</option><option>Portal account access</option><option>Business partnership</option><option>Media enquiry</option><option>Careers enquiry</option></select></label><label>Message<textarea name="message" rows="5" value={form.message} onChange={update} required placeholder="How can we help?"/></label><button className="button button-dark" type="submit">Send enquiry <Send size={15}/></button>{sent && <p className="form-note">This form is currently a UI preview and is not connected to an inbox or submission service.</p>}</form></section></>;
 }
 
 function Legal() {
@@ -406,30 +413,91 @@ function Privacy() {
 function NotFound() { return <section className="not-found"><Eyebrow>PAGE NOT FOUND</Eyebrow><h1>This page isn’t<br/><em>here.</em></h1><Link className="button button-dark" to="/">Return home <ArrowRight size={15}/></Link></section>; }
 
 
-function SignIn() {
+function SignIn({ portalRole = "employee" }) {
+  const [showPassword, setShowPassword] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const [form, setForm] = useState({ email: "", password: "", remember: true });
+  const update = (event) => {
+    const { name, value, checked, type } = event.target;
+    setForm((current) => ({ ...current, [name]: type === "checkbox" ? checked : value }));
+    setFeedback("");
+  };
+  const submit = (event) => {
+    event.preventDefault();
+    setFeedback("The sign-in service is not connected yet. Please contact BEAUZEAD for access assistance.");
+  };
+  const contactUrl = "/contact?subject=Portal%20account%20access";
+
   return (
-    <>
-      <PageIntro
-        eyebrow="CORPORATE PORTAL"
-        title={<>Sign in to<br /><em>BEAUZEAD.</em></>}
-        description="Access to the BEAUZEAD corporate portal is being prepared. Sign-in functionality will be available when the group portal launches."
-      />
-      <section className="signin-section section-pad">
-        <div className="signin-card">
-          <span className="signin-mark">BEAUZEAD LTD</span>
-          <h2>Portal access is coming soon.</h2>
-          <p>The corporate sign-in service is not connected yet. Please contact us for general enquiries.</p>
-          <Link className="button button-dark" to="/contact">Contact BEAUZEAD <ArrowUpRight size={15}/></Link>
+    <section className="portal-page">
+      <div className="portal-shell">
+        <aside className="portal-aside">
+          <img className="portal-wordmark" src="/beauzead-wordmark.png" alt="BEAUZEAD" />
+          <div className="portal-aside-copy">
+            <Eyebrow>SECURE CORPORATE ACCESS</Eyebrow>
+            <h1>Welcome<br /><em>back.</em></h1>
+            <p>One place to access the work, tools and information that keep our business group moving.</p>
+          </div>
+          <div className="portal-assurance">
+            <ShieldCheck size={17} />
+            <span>Secure access to the BEAUZEAD portal</span>
+          </div>
+        </aside>
+
+        <div className="portal-form-panel">
+          <div className="portal-form-heading">
+            <span className="portal-kicker">BEAUZEAD LTD · PORTAL</span>
+            <h2>Sign in to your account</h2>
+            <p>Enter your account details to continue.</p>
+          </div>
+
+          <form className="portal-form" data-portal-role={portalRole} onSubmit={submit}>
+            <label className="portal-field">
+              <span>Email address</span>
+              <input type="email" name="email" value={form.email} onChange={update} autoComplete="username" placeholder="name@company.com" required />
+            </label>
+
+            <label className="portal-field">
+              <span>Password</span>
+              <span className="portal-password-wrap">
+                <input type={showPassword ? "text" : "password"} name="password" value={form.password} onChange={update} autoComplete="current-password" placeholder="Enter your password" required />
+                <button className="password-visibility" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                  {showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}
+                </button>
+              </span>
+            </label>
+
+            <div className="portal-form-options">
+              <label className="remember-option">
+                <input type="checkbox" name="remember" checked={form.remember} onChange={update} />
+                <span>Remember me</span>
+              </label>
+              <Link to={contactUrl} className="portal-text-link">Forgot password?</Link>
+            </div>
+
+            <button className="portal-submit" type="submit">Sign In <ArrowUpRight size={15}/></button>
+            {feedback && <p className="portal-feedback" role="status">{feedback}</p>}
+          </form>
+
+          <div className="portal-signup">
+            <span>Don’t have an account?</span>
+            <Link to={contactUrl} className="portal-text-link">Sign up</Link>
+          </div>
+
+          <div className="portal-contact-note">
+            <LockKeyhole size={15}/>
+            <p>Account registration and password assistance are managed by BEAUZEAD. <Link to={contactUrl}>Contact us</Link>.</p>
+          </div>
         </div>
-      </section>
-    </>
+      </div>
+    </section>
   );
 }
 
 function AnimatedRoutes() {
   const location = useLocation();
   return <AnimatePresence mode="wait"><motion.main key={location.pathname} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-7}} transition={{duration:.24}}><Routes location={location}>
-    <Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/businesses" element={<Businesses/>}/><Route path="/businesses/:slug" element={<BusinessDetail/>}/><Route path="/vision" element={<Vision/>}/><Route path="/careers" element={<Careers/>}/><Route path="/sign-in" element={<SignIn/>}/><Route path="/news" element={<News/>}/><Route path="/contact" element={<Contact/>}/><Route path="/legal" element={<Legal/>}/><Route path="/privacy" element={<Privacy/>}/><Route path="*" element={<NotFound/>}/>
+    <Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/businesses" element={<Businesses/>}/><Route path="/businesses/:slug" element={<BusinessDetail/>}/><Route path="/vision" element={<Vision/>}/><Route path="/careers" element={<Careers/>}/><Route path="/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employer/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/admin/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/news" element={<News/>}/><Route path="/contact" element={<Contact/>}/><Route path="/legal" element={<Legal/>}/><Route path="/privacy" element={<Privacy/>}/><Route path="*" element={<NotFound/>}/>
   </Routes></motion.main></AnimatePresence>;
 }
 
