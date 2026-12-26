@@ -1,0 +1,335 @@
+import { useState } from "react";
+import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, Building2,
+  Check, ChevronDown, Code2, Globe2, Mail, MapPin, Menu, Network,
+  Newspaper, Package, Send, Sparkles, X
+} from "lucide-react";
+
+const businesses = [
+  {
+    id: "metric-flux",
+    name: "Metric Flux Solutions",
+    category: "Technology",
+    status: "Subsidiary",
+    description: "Digital products and technology solutions built to help businesses move forward.",
+    detail: "Metric Flux Solutions is the group's technology business, focused on software engineering and digital transformation.",
+    services: ["Web application development", "Mobile application development", "E-commerce solutions", "AI-powered products", "UI/UX and digital experiences"],
+    icon: Code2,
+    url: "https://metricfluxsolutions.com",
+    number: "01",
+  },
+  {
+    id: "bzead",
+    name: "BZEAD",
+    category: "Digital commerce",
+    status: "Subsidiary",
+    description: "A multi-vendor marketplace connecting independent sellers with customers.",
+    detail: "BZEAD is the group's digital commerce business, developing a marketplace experience for sellers and buyers across markets.",
+    services: ["Multi-vendor marketplace", "Seller and buyer experiences", "Product discovery and commerce", "Cross-border marketplace ambitions"],
+    icon: Globe2,
+    url: "https://www.bzead.com",
+    number: "02",
+  },
+  {
+    id: "beauzead-logistics",
+    name: "Beauzead Logistics",
+    category: "Global logistics",
+    status: "Planned venture",
+    description: "A planned venture exploring global logistics and supply-chain opportunities.",
+    detail: "Beauzead Logistics is a future business initiative. Its services and operating model are still being developed.",
+    services: ["Global logistics planning", "Freight and shipping opportunities", "Fulfilment concepts", "Supply-chain development"],
+    icon: Package,
+    url: null,
+    number: "03",
+  },
+];
+
+const navItems = [
+  ["Home", "/"],
+  ["Businesses", "/businesses"],
+  ["About", "/about"],
+  ["News", "/news"],
+  ["Contact", "/contact"],
+];
+
+function Header() {
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
+
+  return (
+    <header className="site-header">
+      <div className="header-inner">
+        <Link className="brand-slot" to="/" aria-label="BEAUZEAD home">
+          {/* Intentionally empty: insert the supplied company logo here when provided. */}
+        </Link>
+        <nav className="desktop-nav" aria-label="Main navigation">
+          {navItems.map(([label, path]) => (
+            <NavLink key={path} to={path} end={path === "/"} className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <Link className="header-cta" to="/careers">Apply to work <ArrowUpRight size={13} /></Link>
+        <button className="mobile-menu-toggle" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"}>
+          {open ? <X size={21} /> : <Menu size={21} />}
+        </button>
+      </div>
+      {open && (
+        <nav className="mobile-nav" aria-label="Mobile navigation">
+          {navItems.map(([label, path]) => <Link key={path} to={path} onClick={() => setOpen(false)}>{label}</Link>)}
+          <Link to="/careers" className="mobile-careers" onClick={() => setOpen(false)}>Apply to work <ArrowUpRight size={15} /></Link>
+        </nav>
+      )}
+    </header>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className="footer">
+      <div className="footer-main">
+        <div className="footer-brand">
+          <div className="footer-logo-space" aria-hidden="true" />
+          <p>Building businesses and creating opportunities across technology, digital commerce and future ventures.</p>
+        </div>
+        <div className="footer-col">
+          <span className="footer-heading">Explore</span>
+          <Link to="/about">About us</Link>
+          <Link to="/businesses">Our businesses</Link>
+          <Link to="/vision">Our vision</Link>
+          <Link to="/careers">Careers</Link>
+        </div>
+        <div className="footer-col">
+          <span className="footer-heading">Businesses</span>
+          <a href="https://metricfluxsolutions.com" target="_blank" rel="noreferrer">Metric Flux Solutions <ArrowUpRight size={12} /></a>
+          <a href="https://www.bzead.com" target="_blank" rel="noreferrer">BZEAD <ArrowUpRight size={12} /></a>
+          <span>Beauzead Logistics <small>Planned</small></span>
+        </div>
+        <div className="footer-col">
+          <span className="footer-heading">Get in touch</span>
+          <Link to="/contact">Corporate enquiries</Link>
+          <Link to="/contact">Partnerships</Link>
+          <Link to="/careers">Work with us</Link>
+        </div>
+      </div>
+      <div className="footer-bottom">
+        <span>© {new Date().getFullYear()} BEAUZEAD LTD. All rights reserved.</span>
+        <div><Link to="/legal">Legal</Link><Link to="/privacy">Privacy</Link><a href="mailto:hello@beauzead.com">Email</a></div>
+      </div>
+    </footer>
+  );
+}
+
+function Eyebrow({ children }) {
+  return <div className="eyebrow"><span />{children}</div>;
+}
+
+function PageIntro({ eyebrow, title, description }) {
+  return (
+    <section className="page-intro">
+      <Eyebrow>{eyebrow}</Eyebrow>
+      <h1>{title}</h1>
+      <p>{description}</p>
+    </section>
+  );
+}
+
+function BusinessCard({ business, compact = false }) {
+  const Icon = business.icon;
+  return (
+    <article className={compact ? "business-card compact" : "business-card"}>
+      <div className="business-card-top">
+        <span className="business-number">{business.number}</span>
+        <span className={business.status === "Planned venture" ? "status planned" : "status"}>{business.status}</span>
+      </div>
+      <div className="business-icon"><Icon size={22} strokeWidth={1.5} /></div>
+      <span className="business-category">{business.category}</span>
+      <h3>{business.name}</h3>
+      <p>{business.description}</p>
+      {business.url
+        ? <a className="text-link" href={business.url} target="_blank" rel="noreferrer">Explore business <ArrowUpRight size={15} /></a>
+        : <Link className="text-link" to="/businesses/beauzead-logistics">Explore planned venture <ArrowRight size={15} /></Link>}
+    </article>
+  );
+}
+
+function Home() {
+  return (
+    <>
+      <section className="hero">
+        <div className="hero-grid" />
+        <div className="hero-content">
+          <Eyebrow>BEAUZEAD LTD · INTERNATIONAL BUSINESS GROUP</Eyebrow>
+          <h1>Building businesses.<br /><em>Connecting the world.</em></h1>
+          <p className="hero-copy">A growing business group developing opportunities across technology, digital commerce and the ventures of tomorrow.</p>
+          <div className="hero-actions">
+            <Link to="/businesses" className="button button-gold">Explore our businesses <ArrowUpRight size={16} /></Link>
+            <Link to="/about" className="button button-outline">Discover BEAUZEAD <ArrowRight size={16} /></Link>
+          </div>
+        </div>
+        <div className="hero-aside">
+          <span className="aside-rule" />
+          <span>INDEPENDENT THINKING</span>
+          <span>LONG-TERM BUILDING</span>
+          <span>GLOBAL AMBITION</span>
+        </div>
+        <a href="#intro" className="scroll-cue"><span>SCROLL TO DISCOVER</span><ArrowDownRight size={16} /></a>
+        <div className="hero-index">01 <span>/</span> 04</div>
+      </section>
+
+      <section className="intro-section section-pad" id="intro">
+        <div className="intro-label"><Eyebrow>WHO WE ARE</Eyebrow><span className="side-note">A parent company with a forward-looking portfolio.</span></div>
+        <div className="intro-copy">
+          <h2>Different businesses.<br /><span>One shared ambition.</span></h2>
+          <p>BEAUZEAD LTD is a parent company bringing together businesses with distinct capabilities and a shared ambition to build useful, forward-looking services.</p>
+          <Link to="/about" className="text-link">More about BEAUZEAD <ArrowUpRight size={15} /></Link>
+        </div>
+      </section>
+
+      <section className="businesses-section section-pad">
+        <div className="section-heading">
+          <div><Eyebrow>OUR BUSINESS PORTFOLIO</Eyebrow><h2>Built across <em>industries.</em></h2></div>
+          <Link to="/businesses" className="round-link" aria-label="View all businesses"><ArrowUpRight size={19} /></Link>
+        </div>
+        <div className="business-grid">{businesses.map((business) => <BusinessCard key={business.id} business={business} />)}</div>
+      </section>
+
+      <section className="principles-section">
+        <div className="principles-image">
+          <div className="image-caption"><span>OUR APPROACH</span><span>01 — 03</span></div>
+        </div>
+        <div className="principles-content">
+          <Eyebrow>HOW WE THINK</Eyebrow>
+          <h2>Progress is built<br />with <em>purpose.</em></h2>
+          <p>We believe meaningful businesses are built through clear thinking, responsible decisions and a commitment to keep improving.</p>
+          <div className="principle-list">
+            <div><span>01</span><b>Think long term</b><p>Build with a clear view of what comes next.</p></div>
+            <div><span>02</span><b>Stay curious</b><p>Explore ideas, technology and new possibilities.</p></div>
+            <div><span>03</span><b>Act with intent</b><p>Make decisions grounded in purpose and value.</p></div>
+          </div>
+          <Link to="/vision" className="text-link">Our vision and values <ArrowUpRight size={15} /></Link>
+        </div>
+      </section>
+
+      <section className="journey-section section-pad">
+        <div className="section-heading">
+          <div><Eyebrow>LOOKING AHEAD</Eyebrow><h2>A journey still <em>unfolding.</em></h2></div>
+          <p>We are focused on strengthening our existing businesses while exploring opportunities for the future.</p>
+        </div>
+        <div className="journey-line">
+          <div><span className="journey-dot filled" /><small>ESTABLISHED</small><h3>Technology</h3><p>Metric Flux Solutions begins its journey.</p></div>
+          <div><span className="journey-dot filled" /><small>INCORPORATED</small><h3>BEAUZEAD LTD</h3><p>The parent company is incorporated in the UK.</p></div>
+          <div><span className="journey-dot" /><small>IN DEVELOPMENT</small><h3>New horizons</h3><p>Building the next chapter of the group.</p></div>
+        </div>
+      </section>
+
+      <section className="careers-banner">
+        <div><Eyebrow>CAREERS AT BEAUZEAD</Eyebrow><h2>Good work starts<br />with <em>good people.</em></h2><p>Explore opportunities across our business group and be part of what comes next.</p></div>
+        <Link to="/careers" className="button button-gold">Explore careers <ArrowUpRight size={16} /></Link>
+        <div className="careers-watermark">B</div>
+      </section>
+    </>
+  );
+}
+
+function About() {
+  return (
+    <>
+      <PageIntro eyebrow="ABOUT BEAUZEAD" title={<>A group built<br /><em>for what’s next.</em></>} description="BEAUZEAD LTD is a parent company bringing together businesses across technology and digital commerce, with a long-term outlook on new opportunities." />
+      <section className="content-split section-pad">
+        <div><Eyebrow>OUR COMPANY</Eyebrow><h2>Independent businesses.<br /><em>Shared direction.</em></h2></div>
+        <div className="prose"><p>We are building a portfolio of businesses with their own focus, capabilities and customers. Our role is to provide a shared direction while allowing each business to concentrate on what it does best.</p><p>Today, the group’s portfolio includes technology and digital commerce. We are also exploring future opportunities in global logistics.</p></div>
+      </section>
+      <section className="values-section section-pad">
+        <Eyebrow>WHAT GUIDES US</Eyebrow><h2>Principles that shape<br /><em>our decisions.</em></h2>
+        <div className="values-grid">
+          {[
+            ["01","Clarity","We value clear goals, thoughtful strategy and honest communication."],
+            ["02","Innovation","We remain open to better ideas, new technology and fresh perspectives."],
+            ["03","Responsibility","We aim to build carefully, act with integrity and learn from every step."],
+            ["04","Long-term thinking","We look beyond the immediate moment and focus on sustainable progress."]
+          ].map(([n,t,d]) => <div className="value-card" key={n}><span>{n}</span><h3>{t}</h3><p>{d}</p></div>)}
+        </div>
+      </section>
+      <section className="dark-statement"><Eyebrow>OUR OUTLOOK</Eyebrow><h2>Build with purpose.<br /><em>Grow with perspective.</em></h2></section>
+    </>
+  );
+}
+
+function Businesses() {
+  return (
+    <>
+      <PageIntro eyebrow="OUR BUSINESSES" title={<>A portfolio of<br /><em>possibilities.</em></>} description="Our businesses operate across distinct areas, connected by a shared commitment to progress, customer value and long-term development." />
+      <section className="businesses-page section-pad">
+        {businesses.map((b) => {
+          const Icon = b.icon;
+          return <article className="business-row" key={b.id}>
+            <div className="business-row-number">{b.number}</div>
+            <div className="business-row-icon"><Icon size={25} strokeWidth={1.4} /></div>
+            <div className="business-row-main"><span className="business-category">{b.category} · {b.status}</span><h2>{b.name}</h2><p>{b.detail}</p><ul>{b.services.map((s) => <li key={s}><Check size={13} />{s}</li>)}</ul></div>
+            <div className="business-row-action">{b.url ? <a href={b.url} target="_blank" rel="noreferrer" className="round-link" aria-label={`Visit ${b.name}`}><ArrowUpRight size={18} /></a> : <span className="coming-soon">COMING SOON</span>}</div>
+          </article>;
+        })}
+      </section>
+    </>
+  );
+}
+
+function BusinessDetail() {
+  const { pathname } = useLocation();
+  const slug = pathname.split("/").pop();
+  const business = businesses.find((b) => b.id === slug);
+  if (!business) return <NotFound />;
+  const Icon = business.icon;
+  return <><PageIntro eyebrow={business.category.toUpperCase()} title={<>{business.name}<br /><em>{business.status === "Planned venture" ? "A future direction." : "A BEAUZEAD business."}</em></>} description={business.detail} /><section className="detail-section section-pad"><div className="detail-icon"><Icon size={34} /></div><div><Eyebrow>FOCUS AREAS</Eyebrow><h2>Areas of <em>focus.</em></h2><ul className="detail-list">{business.services.map(s => <li key={s}><Check size={15}/>{s}</li>)}</ul>{business.url && <a className="button button-dark" href={business.url} target="_blank" rel="noreferrer">Visit website <ArrowUpRight size={15}/></a>}{!business.url && <span className="coming-soon">PLANNED VENTURE · NOT YET OPERATING</span>}</div></section></>;
+}
+
+function Vision() {
+  return <><PageIntro eyebrow="OUR VISION" title={<>A wider view.<br /><em>A thoughtful future.</em></>} description="We see opportunity in businesses that solve real problems, make useful services more accessible and connect people with new possibilities." /><section className="vision-cards section-pad"><div><Sparkles/><span>01</span><h3>Build useful things</h3><p>Focus on products and services that create practical value.</p></div><div><Network/><span>02</span><h3>Connect capabilities</h3><p>Bring different strengths together while respecting each business’s identity.</p></div><div><Globe2/><span>03</span><h3>Think beyond borders</h3><p>Explore opportunities in new markets with care and discipline.</p></div></section><section className="dark-statement"><Eyebrow>THE ROAD AHEAD</Eyebrow><h2>Ambition is a direction.<br /><em>Progress is the work.</em></h2></section></>;
+}
+
+const jobs = [
+  { title: "No current vacancies", department: "Group-wide", type: "Updates", location: "Multiple locations", note: "There are no confirmed vacancies published at this time. Please check back for future opportunities." }
+];
+
+function Careers() {
+  return <><PageIntro eyebrow="CAREERS" title={<>Make your next move<br /><em>with us.</em></>} description="A central place to discover opportunities across the BEAUZEAD business group. Each vacancy will clearly identify the business and employing entity." /><section className="careers-intro section-pad"><div><Eyebrow>WORK ACROSS OUR GROUP</Eyebrow><h2>Different paths.<br /><em>Shared ambition.</em></h2><p>As our businesses develop, so do the opportunities to work across technology, commerce, operations and future ventures.</p></div><div className="career-facts"><div><BriefcaseBusiness/><b>Group-wide opportunities</b><span>One place to explore roles across our businesses.</span></div><div><Globe2/><b>Different work settings</b><span>Location and work arrangements will be stated in each listing.</span></div></div></section><section className="jobs-section section-pad"><div className="section-heading"><div><Eyebrow>OPEN POSITIONS</Eyebrow><h2>Find your <em>opportunity.</em></h2></div><span className="job-count">0 OPEN ROLES</span></div><div className="no-jobs"><span><BriefcaseBusiness size={23}/></span><h3>No open positions right now</h3><p>We are not currently advertising vacancies. Please revisit this page for future openings.</p><a href="mailto:careers@beauzead.com" className="text-link">Send a careers enquiry <ArrowUpRight size={15}/></a></div></section></>;
+}
+
+function News() {
+  return <><PageIntro eyebrow="NEWSROOM" title={<>Updates from<br /><em>our group.</em></>} description="Company announcements, business developments and important updates from across BEAUZEAD LTD." /><section className="news-empty section-pad"><Newspaper size={30}/><Eyebrow>THE NEWSROOM</Eyebrow><h2>Stories worth<br /><em>sharing, soon.</em></h2><p>There are no published announcements yet. Check back as our businesses and initiatives develop.</p></section></>;
+}
+
+function Contact() {
+  const [sent, setSent] = useState(false);
+  const [form, setForm] = useState({ name: "", email: "", subject: "General enquiry", message: "" });
+  const update = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const submit = (e) => {
+    e.preventDefault();
+    const body = encodeURIComponent(`Name: ${form.name}\nEmail: ${form.email}\nSubject: ${form.subject}\n\n${form.message}`);
+    window.location.href = `mailto:hello@beauzead.com?subject=${encodeURIComponent(form.subject)}&body=${body}`;
+    setSent(true);
+  };
+  return <><PageIntro eyebrow="CONTACT" title={<>Start a<br /><em>conversation.</em></>} description="For corporate enquiries, business partnerships or general questions, use the details and form below." /><section className="contact-section section-pad"><div className="contact-info"><Eyebrow>GET IN TOUCH</Eyebrow><h2>We welcome<br /><em>good conversations.</em></h2><div className="contact-method"><Mail/><div><small>EMAIL</small><a href="mailto:hello@beauzead.com">hello@beauzead.com</a></div></div><div className="contact-method"><Building2/><div><small>COMPANY</small><span>BEAUZEAD LTD · United Kingdom</span></div></div><div className="contact-method"><MapPin/><div><small>REGISTERED OFFICE</small><span>Wellingborough, England, United Kingdom</span></div></div></div><form className="contact-form" onSubmit={submit}><label>Your name<input name="name" value={form.name} onChange={update} required placeholder="Full name"/></label><label>Email address<input name="email" type="email" value={form.email} onChange={update} required placeholder="you@example.com"/></label><label>Enquiry type<select name="subject" value={form.subject} onChange={update}><option>General enquiry</option><option>Business partnership</option><option>Media enquiry</option><option>Careers enquiry</option></select></label><label>Message<textarea name="message" rows="5" value={form.message} onChange={update} required placeholder="How can we help?"/></label><button className="button button-dark" type="submit">Send enquiry <Send size={15}/></button>{sent && <p className="form-note">Your email application should open. Send the prepared message to complete your enquiry.</p>}</form></section></>;
+}
+
+function Legal() {
+  return <><PageIntro eyebrow="LEGAL INFORMATION" title={<>Company<br /><em>information.</em></>} description="Important corporate information and website disclosures."/><section className="legal-section section-pad"><h2>BEAUZEAD LTD</h2><p>Registered in England and Wales. Company number: 16766954.</p><p>Registered office: 86 Stanwell Way, Wellingborough, NN8 3DL, United Kingdom.</p><p>Business and subsidiary descriptions on this website should be read alongside the legal disclosures of the relevant operating entity.</p><p>For privacy, data protection and website terms, contact the company before relying on this website for legal notices. Full policies must be approved and published before collecting personal information through production forms.</p></section></>;
+}
+function Privacy() {
+  return <><PageIntro eyebrow="PRIVACY" title={<>Your information<br /><em>matters.</em></>} description="This page is a publication placeholder. A complete privacy notice must be approved before production data collection begins."/><section className="legal-section section-pad"><h2>Privacy notice pending</h2><p>The final notice should explain what personal information is collected, why it is used, lawful bases, retention, service providers, international transfers and how individuals can exercise their rights.</p></section></>;
+}
+function NotFound() { return <section className="not-found"><Eyebrow>PAGE NOT FOUND</Eyebrow><h1>This page isn’t<br/><em>here.</em></h1><Link className="button button-dark" to="/">Return home <ArrowRight size={15}/></Link></section>; }
+
+function AnimatedRoutes() {
+  const location = useLocation();
+  return <AnimatePresence mode="wait"><motion.main key={location.pathname} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-7}} transition={{duration:.24}}><Routes location={location}>
+    <Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/businesses" element={<Businesses/>}/><Route path="/businesses/:slug" element={<BusinessDetail/>}/><Route path="/vision" element={<Vision/>}/><Route path="/careers" element={<Careers/>}/><Route path="/news" element={<News/>}/><Route path="/contact" element={<Contact/>}/><Route path="/legal" element={<Legal/>}/><Route path="/privacy" element={<Privacy/>}/><Route path="*" element={<NotFound/>}/>
+  </Routes></motion.main></AnimatePresence>;
+}
+
+export default function App() {
+  return <><Header/><AnimatedRoutes/><Footer/></>;
+}
