@@ -1,7 +1,10 @@
 import { useEffect, useLayoutEffect, useState } from "react";
-import { Link, NavLink, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import AdminDashboard from "./AdminDashboard.jsx";
+import AdminRoute from "./AdminRoute.jsx";
+import AdminSetup from "./AdminSetup.jsx";
+import { supabase } from "./supabase";
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, Building2,
   Check, ChevronDown, Code2, Eye, EyeOff, Globe2, LockKeyhole, Mail, MapPin, Menu, Network,
@@ -388,18 +391,75 @@ function NotFound() { return <section className="not-found"><Eyebrow>PAGE NOT FO
 
 
 function SignIn({ portalRole = "employee" }) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
-  const [feedback, setFeedback] = useState("");
-  const [form, setForm] = useState({ userId: "", password: "", remember: true });
+  const [feedback, setFeedback] = useState(location.state?.message || "");
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({ userId: "", password: "" });
+
   const update = (event) => {
-    const { name, value, checked, type } = event.target;
-    setForm((current) => ({ ...current, [name]: type === "checkbox" ? checked : value }));
+    setForm(current => ({ ...current, [event.target.name]: event.target.value }));
     setFeedback("");
   };
-  const submit = (event) => {
+
+  const submit = async (event) => {
     event.preventDefault();
-    setFeedback("The sign-in service is not connected yet. Please contact BEAUZEAD for access assistance.");
+    setSubmitting(true);
+    setFeedback("");
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-auth", {
+        body: { action: "login", userId: form.userId, password: form.password },
+      });
+      if (error) {
+        let message = error.message || "Sign in failed.";
+        try {
+          const payload = await error.context?.json?.();
+          if (payload?.error) message = payload.error;
+        } catch {}
+        throw new Error(message);
+      }
+      if (!data?.success || !data?.session) throw new Error(data?.error || "Invalid User ID or password.");
+
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token,
+      });
+      if (sessionError) throw sessionError;
+
+      const { data: profile, error: profileError } = await supabase
+        .from("user_profiles")
+        .select("id,user_id,full_name,role_code,is_active")
+        .eq("id", data.profile.id)
+        .maybeSingle();
+
+      if (profileError || !profile || !profile.is_active) {
+        await supabase.auth.signOut();
+        throw new Error("This account is inactive or has no valid profile. Contact your administrator.");
+      }
+
+      const adminRoles = ["super_admin", "company_admin", "hr_manager", "recruiter", "finance_manager"];
+      if (portalRole === "employer") {
+        if (!adminRoles.includes(profile.role_code)) {
+          await supabase.auth.signOut();
+          throw new Error("This account does not have administrator access.");
+        }
+        navigate("/admin/dashboard", { replace: true });
+        return;
+      }
+
+      if (profile.role_code !== "employee") {
+        await supabase.auth.signOut();
+        throw new Error("Use the administrator sign-in page for this account.");
+      }
+      setFeedback("You are signed in successfully. The employee workspace is not available yet.");
+    } catch (error) {
+      setFeedback(error.message || "Unable to sign in. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
+
   const contactUrl = "/contact?subject=Portal%20account%20access";
 
   return (
@@ -435,33 +495,34 @@ function SignIn({ portalRole = "employee" }) {
               <span>Password</span>
               <span className="portal-password-wrap">
                 <input type={showPassword ? "text" : "password"} name="password" value={form.password} onChange={update} autoComplete="current-password" placeholder="Enter your password" required />
-                <button className="password-visibility" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                <button className="password-visibility" type="button" onClick={() => setShowPassword(visible => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}>
                   {showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}
                 </button>
               </span>
             </label>
 
             <div className="portal-form-options">
-              <label className="remember-option">
-                <input type="checkbox" name="remember" checked={form.remember} onChange={update} />
-                <span>Remember me</span>
-              </label>
+              <span className="portal-helper-copy">Use the credentials assigned by BEAUZEAD.</span>
               <Link to={contactUrl} className="portal-text-link">Forgot password?</Link>
             </div>
 
-            <button className="portal-submit" type="submit">Sign In <ArrowUpRight size={15}/></button>
+            <button className="portal-submit" type="submit" disabled={submitting}>
+              {submitting ? "Verifying…" : "Sign In"} <ArrowUpRight size={15}/>
+            </button>
             {feedback && <p className="portal-feedback" role="status">{feedback}</p>}
           </form>
 
           <div className="portal-signup">
-            <span>Don’t have an account?</span>
-            <Link to={contactUrl} className="portal-text-link">Sign up</Link>
+            <span>Need an account?</span>
+            <Link to={contactUrl} className="portal-text-link">Contact BEAUZEAD</Link>
           </div>
 
-          <div className="portal-contact-note">
-            <LockKeyhole size={15}/>
-            <p>Account registration and password assistance are managed by BEAUZEAD. <Link to={contactUrl}>Contact us</Link>.</p>
-          </div>
+          {portalRole === "employer" && (
+            <div className="portal-contact-note">
+              <LockKeyhole size={15}/>
+              <p>First administrator? <Link to="/admin/setup">Set up the initial admin account</Link>.</p>
+            </div>
+          )}
         </div>
       </div>
     </section>
@@ -480,14 +541,14 @@ function AnimatedRoutes() {
   }, [location.pathname, location.search]);
 
   return <AnimatePresence mode="wait"><motion.main key={location.pathname} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-7}} transition={{duration:.24}}><Routes location={location}>
-    <Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/businesses" element={<Businesses/>}/><Route path="/businesses/:slug" element={<BusinessDetail/>}/><Route path="/vision" element={<Vision/>}/><Route path="/careers" element={<Careers/>}/><Route path="/admin/dashboard" element={<AdminDashboard/>}/><Route path="/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employee/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employer/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/admin/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/news" element={<News/>}/><Route path="/contact" element={<Contact/>}/><Route path="/legal" element={<Legal/>}/><Route path="/privacy" element={<Privacy/>}/><Route path="*" element={<NotFound/>}/>
+    <Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/businesses" element={<Businesses/>}/><Route path="/businesses/:slug" element={<BusinessDetail/>}/><Route path="/vision" element={<Vision/>}/><Route path="/careers" element={<Careers/>}/><Route path="/admin/setup" element={<AdminSetup/>}/><Route path="/admin/dashboard" element={<AdminRoute>{profile => <AdminDashboard profile={profile}/>}</AdminRoute>}/><Route path="/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employee/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employer/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/admin/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/news" element={<News/>}/><Route path="/contact" element={<Contact/>}/><Route path="/legal" element={<Legal/>}/><Route path="/privacy" element={<Privacy/>}/><Route path="*" element={<NotFound/>}/>
   </Routes></motion.main></AnimatePresence>;
 }
 
 function AppLayout() {
   const location = useLocation();
-  const isAdminDashboard = location.pathname.startsWith("/admin/dashboard");
-  return <>{!isAdminDashboard && <Header/>}<AnimatedRoutes/>{!isAdminDashboard && <Footer/>}</>;
+  const isAdminArea = location.pathname.startsWith("/admin/") || location.pathname.startsWith("/employer/");
+  return <>{!isAdminArea && <Header/>}<AnimatedRoutes/>{!isAdminArea && <Footer/>}</>;
 }
 
 export default function App() {
