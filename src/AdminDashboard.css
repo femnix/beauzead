@@ -363,3 +363,106 @@ html:has(.ad-shell), body:has(.ad-shell), #root:has(.ad-shell) { min-height:100%
   .ad-shell .ad-overview-grid,
   .ad-shell .ad-overview-grid.lower { grid-template-columns:minmax(0,1fr); }
 }
+
+
+/* v2: deterministic dashboard frame, independent of sticky/grid parent behaviour. */
+.ad-shell {
+  display:block !important;
+  position:relative !important;
+  width:100% !important;
+  min-width:0 !important;
+  min-height:100vh !important;
+  overflow:visible !important;
+}
+.ad-shell > .ad-sidebar {
+  position:fixed !important;
+  top:0 !important;
+  bottom:0 !important;
+  left:0 !important;
+  right:auto !important;
+  width:260px !important;
+  height:100vh !important;
+  max-height:100vh !important;
+  display:flex !important;
+  flex-direction:column !important;
+  transform:none !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  background:#10100e !important;
+  z-index:500 !important;
+  overflow:hidden !important;
+}
+.ad-shell > .ad-main {
+  display:block !important;
+  width:calc(100% - 260px) !important;
+  min-width:0 !important;
+  margin-left:260px !important;
+  overflow:visible !important;
+}
+.ad-shell .ad-content {
+  display:block !important;
+  width:100% !important;
+  max-width:none !important;
+  min-width:0 !important;
+  padding:34px clamp(22px,2.5vw,48px) 28px !important;
+}
+.ad-shell .ad-overview-grid,
+.ad-shell .ad-overview-grid.lower {
+  display:grid !important;
+  width:100% !important;
+  min-width:0 !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr) !important;
+  gap:16px !important;
+  margin:0 0 16px !important;
+}
+.ad-shell .ad-overview-grid.lower {
+  grid-template-columns:minmax(0,1.2fr) minmax(280px,1fr) !important;
+}
+.ad-shell .ad-overview-grid > .ad-panel,
+.ad-shell .ad-quick-panel {
+  display:block !important;
+  min-width:0 !important;
+  min-height:230px;
+  visibility:visible !important;
+  opacity:1 !important;
+}
+.ad-shell .ad-metrics {
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:14px !important;
+}
+.ad-shell .ad-footer { display:flex !important; }
+@media(max-width:1120px) and (min-width:821px) {
+  .ad-shell .ad-content { padding:28px 22px 22px !important; }
+  .ad-shell .ad-overview-grid,
+  .ad-shell .ad-overview-grid.lower {
+    grid-template-columns:minmax(0,1fr) minmax(250px,.85fr) !important;
+  }
+}
+@media(max-width:820px) {
+  .ad-shell > .ad-sidebar {
+    width:min(290px,86vw) !important;
+    transform:translateX(-110%) !important;
+    transition:transform .25s ease !important;
+  }
+  .ad-shell > .ad-sidebar.open {
+    transform:translateX(0) !important;
+  }
+  .ad-shell > .ad-main {
+    width:100% !important;
+    margin-left:0 !important;
+  }
+  .ad-shell .ad-content { padding:26px 18px 20px !important; }
+  .ad-shell .ad-overview-grid,
+  .ad-shell .ad-overview-grid.lower {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+}
+@media(max-width:560px) {
+  .ad-shell .ad-metrics {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+  .ad-shell .ad-content { padding:22px 13px 18px !important; }
+}
