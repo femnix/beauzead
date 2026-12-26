@@ -304,17 +304,6 @@ function Careers() {
 
   return (
     <>
-      <section className="careers-intro section-pad">
-        <div>
-          <Eyebrow>WORK ACROSS OUR GROUP</Eyebrow>
-          <h2>Different paths.<br /><em>Shared ambition.</em></h2>
-          <p>As our businesses develop, so do the opportunities to work across technology, commerce, operations and future ventures.</p>
-        </div>
-        <div className="career-facts">
-          <div><BriefcaseBusiness/><b>Group-wide opportunities</b><span>One place to explore roles across our businesses.</span></div>
-          <div><Globe2/><b>Different work settings</b><span>Location and work arrangements will be stated in each listing.</span></div>
-        </div>
-      </section>
       <section className="jobs-section section-pad">
         <div className="section-heading">
           <div><Eyebrow>OPEN POSITIONS</Eyebrow><h2>Find your <em>opportunity.</em></h2></div>
