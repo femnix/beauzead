@@ -439,18 +439,21 @@ function SignIn({ portalRole = "employee" }) {
       }
 
       const adminRoles = ["super_admin", "company_admin", "hr_manager", "recruiter", "finance_manager"];
-      if (portalRole === "employer") {
-        if (!adminRoles.includes(profile.role_code)) {
-          await supabase.auth.signOut();
-          throw new Error("This account does not have administrator access.");
-        }
+
+      // Route administrators to the admin workspace regardless of which public sign-in link they used.
+      if (adminRoles.includes(profile.role_code)) {
         navigate("/admin/dashboard", { replace: true });
         return;
       }
 
+      if (portalRole === "employer") {
+        await supabase.auth.signOut();
+        throw new Error("This account does not have administrator access.");
+      }
+
       if (profile.role_code !== "employee") {
         await supabase.auth.signOut();
-        throw new Error("Use the administrator sign-in page for this account.");
+        throw new Error("This account does not have permission to access the employee portal.");
       }
       setFeedback("You are signed in successfully. The employee workspace is not available yet.");
     } catch (error) {
