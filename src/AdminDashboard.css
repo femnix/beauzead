@@ -5,6 +5,8 @@
 .ad-brand-mark{height:35px;width:35px;display:grid;place-items:center;background:var(--ad-gold);color:#15120b;font-family:Manrope,sans-serif;font-size:21px;font-weight:700}
 .ad-brand>div:nth-child(2){display:flex;flex-direction:column;gap:3px}
 .ad-brand strong{font-family:Manrope,sans-serif;font-size:14px;letter-spacing:2px;font-weight:700}
+.ad-brand-wordmark{display:block;width:148px;max-height:34px;object-fit:contain;object-position:left center}
+.ad-brand-context{margin-left:auto;font-size:7px!important;letter-spacing:1.8px;color:#a69a7f}
 .ad-brand span{font-size:7px;letter-spacing:2.1px;color:#a69a7f}
 .ad-mobile-close{display:none;margin-left:auto;background:none;border:0;color:#c9c5bb}
 .ad-workspace{margin:16px 3px 18px;padding:11px 10px;display:flex;align-items:center;gap:9px;border:1px solid #34322b;background:#181815}
