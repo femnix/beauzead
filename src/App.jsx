@@ -389,7 +389,7 @@ function NotFound() { return <section className="not-found"><Eyebrow>PAGE NOT FO
 function SignIn({ portalRole = "employee" }) {
   const [showPassword, setShowPassword] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const [form, setForm] = useState({ email: "", password: "", remember: true });
+  const [form, setForm] = useState({ userId: "", password: "", remember: true });
   const update = (event) => {
     const { name, value, checked, type } = event.target;
     setForm((current) => ({ ...current, [name]: type === "checkbox" ? checked : value }));
@@ -421,13 +421,13 @@ function SignIn({ portalRole = "employee" }) {
           <div className="portal-form-heading">
             <span className="portal-kicker">BEAUZEAD LTD · PORTAL</span>
             <h2>Sign in to your account</h2>
-            <p>Enter your account details to continue.</p>
+            <p>Enter your User ID and password to continue.</p>
           </div>
 
           <form className="portal-form" data-portal-role={portalRole} onSubmit={submit}>
             <label className="portal-field">
-              <span>Email address</span>
-              <input type="email" name="email" value={form.email} onChange={update} autoComplete="username" placeholder="name@company.com" required />
+              <span>User ID</span>
+              <input type="text" name="userId" value={form.userId} onChange={update} autoComplete="username" placeholder="Enter your User ID" required />
             </label>
 
             <label className="portal-field">
