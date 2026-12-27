@@ -161,6 +161,26 @@ Deno.serve(async (request: Request) => {
       const authEmail = `${userId.toLowerCase()}@users.beauzead.com`;
       let createdUserId: string | null = null;
       try {
+        const { data: parentCompany, error: parentCompanyError } = await admin
+          .from("companies")
+          .select("id")
+          .eq("slug", "beauzead-ltd")
+          .eq("entity_type", "parent")
+          .eq("status", "active")
+          .maybeSingle();
+        if (parentCompanyError) throw parentCompanyError;
+        if (!parentCompany) throw new Error("BEAUZEAD LTD parent company is not configured.");
+
+        const { data: headOffice, error: headOfficeError } = await admin
+          .from("branches")
+          .select("id")
+          .eq("company_id", parentCompany.id)
+          .eq("is_head_office", true)
+          .eq("status", "active")
+          .maybeSingle();
+        if (headOfficeError) throw headOfficeError;
+        if (!headOffice) throw new Error("An active BEAUZEAD LTD Head Office branch is required before creating a Super Admin.");
+
         const { data: created, error: createError } = await admin.auth.admin.createUser({
           email: authEmail,
           password,
@@ -177,6 +197,8 @@ Deno.serve(async (request: Request) => {
           auth_email: authEmail,
           full_name: fullName,
           role_code: "super_admin",
+          company_id: parentCompany.id,
+          branch_id: headOffice.id,
           is_active: true,
         });
         if (profileError) throw profileError;
