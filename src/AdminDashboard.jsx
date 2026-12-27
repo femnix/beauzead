@@ -47,7 +47,7 @@ const pageConfig = {
   companies: { title: "Companies", eyebrow: "ORGANISATION", description: "Manage the legal entities and operating companies in the group.", action: "Add company", columns: [["name","Company"],["type","Entity type"],["industry","Industry"],["location","Head office"],["employees","Employees"],["status","Status"]] },
   departments: { title: "Departments", eyebrow: "ORGANISATION", description: "Organise teams, department heads and company ownership.", action: "Add department", columns: [["name","Department"],["company","Company"],["head","Department head"],["members","Team size"],["status","Status"]] },
   roles: { title: "Roles & permissions", eyebrow: "GOVERNANCE", description: "Review access roles and their organisation-level scope.", action: "Create role", columns: [["name","Role"],["scope","Scope"],["users","Assigned users"],["permissions","Permissions"],["status","Status"]] },
-  branches: { title: "Branches", eyebrow: "ORGANISATION", description: "Maintain office locations, branch managers and operating status.", action: "Add branch", columns: [["name","Branch"],["officeType","Office type"],["company","Company"],["city","City"],["country","Country"],["assignedTo","Assigned staff"],["status","Status"]] },
+  branches: { title: "Branches", eyebrow: "ORGANISATION", description: "Maintain office locations, branch managers and operating status.", action: "Add branch", columns: [["branchCode","Branch ID"],["name","Branch"],["officeType","Office type"],["company","Company"],["city","City"],["country","Country"],["assignedTo","Assigned staff"],["status","Status"]] },
   attendance: { title: "Attendance & leave", eyebrow: "OPERATIONS", description: "Review attendance summaries and employee leave requests.", action: "Add entry", columns: [["employee","Employee"],["date","Date"],["checkIn","Check-in"],["checkOut","Check-out"],["leave","Leave balance"],["status","Status"]] },
   payroll: { title: "Payroll", eyebrow: "FINANCE", description: "Review payroll periods, employee pay records and payment status.", action: "Prepare payroll", columns: [["employee","Employee"],["employeeId","Employee ID"],["period","Pay period"],["gross","Gross pay"],["net","Net pay"],["status","Status"]] },
   reports: { title: "Reports", eyebrow: "INSIGHTS", description: "Explore workforce, recruitment, attendance and payroll reporting.", action: "Export report", columns: [["name","Report"],["category","Category"],["frequency","Frequency"],["updated","Last updated"],["owner","Owner"],["status","Status"]] },
@@ -89,6 +89,9 @@ function AdminDashboard({ profile }) {
   const [rows, setRows] = useState(() => Object.fromEntries(Object.keys(pageConfig).map(key => [key, []])));
   const [branchesLoading, setBranchesLoading] = useState(false);
   const [branchLoadError, setBranchLoadError] = useState("");
+  const [branchCompanies, setBranchCompanies] = useState([]);
+  const [branchRefresh, setBranchRefresh] = useState(0);
+  const [branchSaving, setBranchSaving] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [form, setForm] = useState({});
@@ -113,22 +116,32 @@ function AdminDashboard({ profile }) {
     setBranchLoadError("");
 
     const loadBranches = async () => {
-      const { data, error } = await supabase
-        .from("branches")
-        .select("id,name,city,country,address,status,is_head_office,company:companies(name),assigned_profiles:user_profiles!user_profiles_branch_id_fkey(full_name,role_code)")
-        .order("is_head_office", { ascending: false })
-        .order("name", { ascending: true });
+      const [{ data, error }, { data: companies, error: companyError }] = await Promise.all([
+        supabase
+          .from("branches")
+          .select("id,branch_code,country_code,name,city,country,address,status,is_head_office,company:companies(name),assigned_profiles:user_profiles!user_profiles_branch_id_fkey(full_name,role_code)")
+          .order("is_head_office", { ascending: false })
+          .order("name", { ascending: true }),
+        supabase
+          .from("companies")
+          .select("id,name")
+          .eq("status", "active")
+          .order("name", { ascending: true }),
+      ]);
 
       if (!current) return;
-      if (error) {
+      if (error || companyError) {
         setRows(existing => ({ ...existing, branches: [] }));
-        setBranchLoadError("Could not load branches from Supabase.");
+        setBranchCompanies([]);
+        setBranchLoadError("Could not load branch or company records from Supabase.");
         setBranchesLoading(false);
         return;
       }
 
+      setBranchCompanies(companies || []);
       const branchRows = (data || []).map(branch => ({
         id: branch.id,
+        branchCode: branch.branch_code,
         name: branch.name,
         officeType: branch.is_head_office ? "Head Office" : "Branch",
         company: branch.company?.name || "—",
@@ -150,7 +163,7 @@ function AdminDashboard({ profile }) {
     });
 
     return () => { current = false; };
-  }, [active]);
+  }, [active, branchRefresh]);
 
   const filteredRows = useMemo(() => {
     const list = rows[active] || [];
@@ -178,13 +191,50 @@ function AdminDashboard({ profile }) {
 
   const openCreate = (id = active) => {
     setActive(id);
-    setForm({});
+    setForm(id === "branches" ? { company_id: profile?.company_id || "" } : {});
     setModalOpen(true);
     setSidebarOpen(false);
   };
 
-  const submitRecord = event => {
+  const submitRecord = async event => {
     event.preventDefault();
+
+    if (active === "branches") {
+      const countryCode = (form.country_code || "").trim().toUpperCase();
+      if (!form.company_id || !form.name?.trim() || !form.country?.trim() || !/^[A-Z]{2}$/.test(countryCode)) {
+        setToast("Enter a branch name, company, country and a valid two-letter country code.");
+        return;
+      }
+
+      setBranchSaving(true);
+      const { data, error } = await supabase
+        .from("branches")
+        .insert({
+          company_id: form.company_id,
+          name: form.name.trim(),
+          country: form.country.trim(),
+          country_code: countryCode,
+          city: form.city?.trim() || null,
+          address: form.address?.trim() || null,
+          status: "active",
+        })
+        .select("branch_code")
+        .single();
+      setBranchSaving(false);
+
+      if (error) {
+        setToast(error.message || "Could not create branch.");
+        return;
+      }
+
+      setModalOpen(false);
+      setForm({});
+      setBranchRefresh(value => value + 1);
+      setToast("Branch created. ID: " + data.branch_code);
+      window.setTimeout(() => setToast(""), 4500);
+      return;
+    }
+
     const fields = modalFields[active] || [];
     if (!fields.length || !form[fields[0][0]]?.trim()) return;
     setModalOpen(false);
@@ -316,7 +366,7 @@ function AdminDashboard({ profile }) {
                 <section className="ca-report-grid">{[["Workforce overview","Headcount and company distribution",Users],["Recruitment performance","Vacancies, applications and hiring stages",BriefcaseBusiness],["Attendance report","Presence, leave and absence trends",CalendarDays],["Payroll register","Monthly payroll and approvals",Banknote]].map(([name,description,Icon]) => <button type="button" className="ca-report-card" key={name} onClick={() => setToast(name+" report is a preview only.")}><Icon size={22}/><b>{name}</b><span>{description}</span><small>Open report <ArrowUpRight size={14}/></small></button>)}</section>
               ) : (
                 <section className="ca-table-card">
-                  <div className="ca-table-toolbar"><div className="ca-table-context"><b>{currentConfig.title}</b><span>{filteredRows.length} records</span></div><div className="ca-table-tools"><button type="button" className="ca-filter-button" onClick={exportRows}><Download size={15}/> Export</button>{modalFields[active] && <button type="button" className="ca-button primary" onClick={() => openCreate()}><Plus size={16}/>{currentConfig.action}</button>}<label className="ca-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={"Search "+currentConfig.title.toLowerCase()}/></label><button type="button" className="ca-filter-button" onClick={() => setSearch("")}><Filter size={15}/> Clear</button></div></div>
+                  <div className="ca-table-toolbar"><div className="ca-table-context"><b>{currentConfig.title}</b><span>{filteredRows.length} records</span></div><div className="ca-table-tools"><button type="button" className="ca-filter-button" onClick={exportRows}><Download size={15}/> Export</button>{(modalFields[active] || active === "branches") && <button type="button" className="ca-button primary" onClick={() => openCreate()}><Plus size={16}/>{currentConfig.action}</button>}<label className="ca-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={"Search "+currentConfig.title.toLowerCase()}/></label><button type="button" className="ca-filter-button" onClick={() => setSearch("")}><Filter size={15}/> Clear</button></div></div>
                   <div className="ca-table-wrap"><table><thead><tr>{currentConfig.columns.map(([,label]) => <th key={label}>{label}</th>)}</tr></thead><tbody>
                     {filteredRows.map((row,index) => <tr key={index}>{currentConfig.columns.map(([key]) => <td key={key}>{key==="status" || key==="stage" ? <StatusTag value={row[key]}/> : ["name","title","candidate","employee","action"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> : row[key] || "—"}</td>)}</tr>)}
                     {!filteredRows.length && <tr><td className="ca-empty" colSpan={currentConfig.columns.length}>{active === "branches" && branchesLoading ? "Loading branches..." : active === "branches" && branchLoadError ? branchLoadError : "No records available."}</td></tr>}
@@ -334,8 +384,33 @@ function AdminDashboard({ profile }) {
       {modalOpen && (
         <div className="ca-modal-backdrop" onMouseDown={() => setModalOpen(false)}>
           <section className="ca-modal" role="dialog" aria-modal="true" aria-labelledby="ca-modal-title" onMouseDown={event => event.stopPropagation()}>
-            <div className="ca-modal-heading"><div><span className="ca-eyebrow">NEW RECORD</span><h2 id="ca-modal-title">{pageConfig[active]?.action || "Create record"}</h2><p>Record creation is unavailable until secure database storage is connected.</p></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Close dialog"><X size={19}/></button></div>
-            <form onSubmit={submitRecord}><div className="ca-modal-fields">{(modalFields[active] || []).map(([key,label]) => <label key={key}>{label}<input required={key===modalFields[active]?.[0]?.[0]} value={form[key] || ""} onChange={event => setForm(current => ({...current,[key]:event.target.value}))} placeholder={"Enter "+label.toLowerCase()}/></label>)}</div><div className="ca-modal-actions"><button type="button" className="ca-button secondary" onClick={() => setModalOpen(false)}>Cancel</button><button type="submit" className="ca-button primary"><Plus size={16}/>Continue</button></div></form>
+            <div className="ca-modal-heading"><div><span className="ca-eyebrow">NEW RECORD</span><h2 id="ca-modal-title">{pageConfig[active]?.action || "Create record"}</h2><p>{active === "branches" ? "The database will assign the next Branch ID automatically." : "Record creation is unavailable until secure database storage is connected."}</p></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Close dialog"><X size={19}/></button></div>
+            <form onSubmit={submitRecord}>
+              {active === "branches" ? (
+                <>
+                  <div className="ca-branch-fields">
+                    <label>Company<select required value={form.company_id || ""} onChange={event => setForm(current => ({...current,company_id:event.target.value}))}>
+                      <option value="" disabled>Select company</option>
+                      {branchCompanies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
+                    </select></label>
+                    <label>Branch name<input required maxLength={100} value={form.name || ""} onChange={event => setForm(current => ({...current,name:event.target.value}))} placeholder="Enter branch name"/></label>
+                    <label>Country<input required maxLength={80} value={form.country || ""} onChange={event => setForm(current => ({...current,country:event.target.value}))} placeholder="Enter country"/></label>
+                    <label>Country short code<input required minLength={2} maxLength={2} pattern="[A-Za-z]{2}" value={form.country_code || ""} onChange={event => setForm(current => ({...current,country_code:event.target.value.toUpperCase()}))} placeholder="e.g. UK"/></label>
+                    <label>City<input maxLength={80} value={form.city || ""} onChange={event => setForm(current => ({...current,city:event.target.value}))} placeholder="Enter city"/></label>
+                    <label className="ca-branch-address">Address<input maxLength={250} value={form.address || ""} onChange={event => setForm(current => ({...current,address:event.target.value}))} placeholder="Enter street address"/></label>
+                  </div>
+                  <p className="ca-branch-id-note">Branch ID is generated automatically by the database after creation.</p>
+                </>
+              ) : (
+                <div className="ca-modal-fields">{(modalFields[active] || []).map(([key,label]) => <label key={key}>{label}<input required={key===modalFields[active]?.[0]?.[0]} value={form[key] || ""} onChange={event => setForm(current => ({...current,[key]:event.target.value}))} placeholder={"Enter "+label.toLowerCase()}/></label>)}</div>
+              )}
+              <div className="ca-modal-actions">
+                <button type="button" className="ca-button secondary" onClick={() => setModalOpen(false)}>Cancel</button>
+                <button type="submit" className="ca-button primary" disabled={active === "branches" && branchSaving}>
+                  <Plus size={16}/>{active === "branches" ? (branchSaving ? "Creating..." : "Create branch") : "Continue"}
+                </button>
+              </div>
+            </form>
           </section>
         </div>
       )}
