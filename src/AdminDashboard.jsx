@@ -207,31 +207,33 @@ function AdminDashboard({ profile }) {
       }
 
       setBranchSaving(true);
-      const { data, error } = await supabase
-        .from("branches")
-        .insert({
-          company_id: form.company_id,
-          name: form.name.trim(),
-          country: form.country.trim(),
-          country_code: countryCode,
-          city: form.city?.trim() || null,
-          address: form.address?.trim() || null,
-          status: "active",
-        })
-        .select("branch_code")
-        .single();
-      setBranchSaving(false);
+      try {
+        const { data, error } = await supabase
+          .from("branches")
+          .insert({
+            company_id: form.company_id,
+            name: form.name.trim(),
+            country: form.country.trim(),
+            country_code: countryCode,
+            city: form.city?.trim() || null,
+            address: form.address?.trim() || null,
+            status: "active",
+          })
+          .select("branch_code")
+          .single();
 
-      if (error) {
-        setToast(error.message || "Could not create branch.");
-        return;
+        if (error) throw error;
+
+        setModalOpen(false);
+        setForm({});
+        setBranchRefresh(value => value + 1);
+        setToast("Branch created. ID: " + data.branch_code);
+        window.setTimeout(() => setToast(""), 4500);
+      } catch (error) {
+        setToast(error?.message || "Could not create branch.");
+      } finally {
+        setBranchSaving(false);
       }
-
-      setModalOpen(false);
-      setForm({});
-      setBranchRefresh(value => value + 1);
-      setToast("Branch created. ID: " + data.branch_code);
-      window.setTimeout(() => setToast(""), 4500);
       return;
     }
 
