@@ -538,7 +538,8 @@ function AnimatedRoutes() {
   // Every route or query-string navigation starts at the top of the page.
   // This also covers browser back/forward navigation and careers pagination.
   useLayoutEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    // Use the broadly supported positional overload for older Safari releases.
+    window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
   }, [location.pathname, location.search]);
