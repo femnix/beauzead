@@ -57,7 +57,7 @@ const pageConfig = {
 
 const modalFields = {
   users:[["name","Full name"],["userId","User ID"],["role","Role"],["company","Company"],["status","Status"]],
-  employees:[["name","Employee name"],["employeeId","Employee ID"],["department","Department"],["company","Company"],["branch","Branch"],["status","Status"]],
+  employees:[["name","Employee name"]],
   jobs:[["title","Job title"],["department","Department"],["company","Company"],["applicants","Applicants"],["location","Location"],["status","Status"]],
   candidates:[["name","Candidate name"],["position","Position"],["source","Source"],["applied","Applied date"],["stage","Stage"],["status","Status"]],
   interviews:[["candidate","Candidate"],["position","Position"],["interviewer","Interviewer"],["date","Date"],["time","Time"],["status","Status"]],
@@ -92,6 +92,13 @@ function AdminDashboard({ profile }) {
   const [branchCompanies, setBranchCompanies] = useState([]);
   const [branchRefresh, setBranchRefresh] = useState(0);
   const [branchSaving, setBranchSaving] = useState(false);
+  const [employeesLoading, setEmployeesLoading] = useState(false);
+  const [employeeLoadError, setEmployeeLoadError] = useState("");
+  const [employeeCompanies, setEmployeeCompanies] = useState([]);
+  const [employeeBranches, setEmployeeBranches] = useState([]);
+  const [employeeDepartments, setEmployeeDepartments] = useState([]);
+  const [employeeRefresh, setEmployeeRefresh] = useState(0);
+  const [employeeSaving, setEmployeeSaving] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [form, setForm] = useState({});
@@ -165,6 +172,78 @@ function AdminDashboard({ profile }) {
     return () => { current = false; };
   }, [active, branchRefresh]);
 
+  useEffect(() => {
+    if (active !== "employees") return undefined;
+    let current = true;
+    setEmployeesLoading(true);
+    setEmployeeLoadError("");
+
+    const loadEmployees = async () => {
+      const [
+        { data, error },
+        { data: companies, error: companyError },
+        { data: branches, error: branchError },
+        { data: departments, error: departmentError },
+      ] = await Promise.all([
+        supabase
+          .from("employees")
+          .select("id,employee_code,full_name,company_id,branch_id,department_id,status,created_at,company:companies(name),branch:branches(name),department:departments(name)")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("companies")
+          .select("id,name")
+          .eq("status", "active")
+          .order("name", { ascending: true }),
+        supabase
+          .from("branches")
+          .select("id,company_id,name")
+          .eq("status", "active")
+          .order("name", { ascending: true }),
+        supabase
+          .from("departments")
+          .select("id,company_id,name")
+          .eq("status", "active")
+          .order("name", { ascending: true }),
+      ]);
+
+      if (!current) return;
+      if (error || companyError || branchError || departmentError) {
+        setRows(existing => ({ ...existing, employees: [] }));
+        setEmployeeCompanies([]);
+        setEmployeeBranches([]);
+        setEmployeeDepartments([]);
+        setEmployeeLoadError(error?.message || companyError?.message || branchError?.message || departmentError?.message || "Could not load employee records.");
+        setEmployeesLoading(false);
+        return;
+      }
+
+      setEmployeeCompanies(companies || []);
+      setEmployeeBranches(branches || []);
+      setEmployeeDepartments(departments || []);
+      setRows(existing => ({
+        ...existing,
+        employees: (data || []).map(employee => ({
+          id: employee.id,
+          name: employee.full_name,
+          employeeId: employee.employee_code,
+          department: employee.department?.name || "—",
+          company: employee.company?.name || "—",
+          branch: employee.branch?.name || "—",
+          status: employee.status,
+        })),
+      }));
+      setEmployeesLoading(false);
+    };
+
+    loadEmployees().catch(error => {
+      if (!current) return;
+      setEmployeeLoadError(error?.message || "Could not load employee records from Supabase.");
+      setEmployeesLoading(false);
+    });
+
+    return () => { current = false; };
+  }, [active, employeeRefresh]);
+
   const filteredRows = useMemo(() => {
     const list = rows[active] || [];
     if (!search.trim()) return list;
@@ -191,7 +270,13 @@ function AdminDashboard({ profile }) {
 
   const openCreate = (id = active) => {
     setActive(id);
-    setForm(id === "branches" ? { company_id: profile?.company_id || "" } : {});
+    setForm(
+      id === "branches"
+        ? { company_id: profile?.company_id || "" }
+        : id === "employees"
+          ? { company_id: profile?.company_id || "", status: "active" }
+          : {}
+    );
     setModalOpen(true);
     setSidebarOpen(false);
   };
@@ -233,6 +318,42 @@ function AdminDashboard({ profile }) {
         setToast(error?.message || "Could not create branch.");
       } finally {
         setBranchSaving(false);
+      }
+      return;
+    }
+
+    if (active === "employees") {
+      const fullName = (form.full_name || "").trim();
+      if (fullName.length < 2 || fullName.length > 100 || !form.company_id) {
+        setToast("Enter an employee name and select a company.");
+        return;
+      }
+
+      setEmployeeSaving(true);
+      try {
+        const { data, error } = await supabase
+          .from("employees")
+          .insert({
+            full_name: fullName,
+            company_id: form.company_id,
+            branch_id: form.branch_id || null,
+            department_id: form.department_id || null,
+            status: form.status || "active",
+          })
+          .select("employee_code")
+          .single();
+
+        if (error) throw error;
+
+        setModalOpen(false);
+        setForm({});
+        setEmployeeRefresh(value => value + 1);
+        setToast("Employee created. ID: " + data.employee_code);
+        window.setTimeout(() => setToast(""), 4500);
+      } catch (error) {
+        setToast(error?.message || "Could not create employee.");
+      } finally {
+        setEmployeeSaving(false);
       }
       return;
     }
@@ -371,7 +492,7 @@ function AdminDashboard({ profile }) {
                   <div className="ca-table-toolbar"><div className="ca-table-context"><b>{currentConfig.title}</b><span>{filteredRows.length} records</span></div><div className="ca-table-tools"><button type="button" className="ca-filter-button" onClick={exportRows}><Download size={15}/> Export</button>{(modalFields[active] || active === "branches") && <button type="button" className="ca-button primary" onClick={() => openCreate()}><Plus size={16}/>{currentConfig.action}</button>}<label className="ca-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={"Search "+currentConfig.title.toLowerCase()}/></label><button type="button" className="ca-filter-button" onClick={() => setSearch("")}><Filter size={15}/> Clear</button></div></div>
                   <div className="ca-table-wrap"><table><thead><tr>{currentConfig.columns.map(([,label]) => <th key={label}>{label}</th>)}</tr></thead><tbody>
                     {filteredRows.map((row,index) => <tr key={index}>{currentConfig.columns.map(([key]) => <td key={key}>{key==="status" || key==="stage" ? <StatusTag value={row[key]}/> : ["name","title","candidate","employee","action"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> : row[key] || "—"}</td>)}</tr>)}
-                    {!filteredRows.length && <tr><td className="ca-empty" colSpan={currentConfig.columns.length}>{active === "branches" && branchesLoading ? "Loading branches..." : active === "branches" && branchLoadError ? branchLoadError : "No records available."}</td></tr>}
+                    {!filteredRows.length && <tr><td className="ca-empty" colSpan={currentConfig.columns.length}>{active === "branches" && branchesLoading ? "Loading branches..." : active === "branches" && branchLoadError ? branchLoadError : active === "employees" && employeesLoading ? "Loading employees..." : active === "employees" && employeeLoadError ? employeeLoadError : "No records available."}</td></tr>}
                   </tbody></table></div>
                   <div className="ca-table-footer"><span>Showing {filteredRows.length} records</span></div>
                 </section>
@@ -386,7 +507,7 @@ function AdminDashboard({ profile }) {
       {modalOpen && (
         <div className="ca-modal-backdrop" onMouseDown={() => setModalOpen(false)}>
           <section className="ca-modal" role="dialog" aria-modal="true" aria-labelledby="ca-modal-title" onMouseDown={event => event.stopPropagation()}>
-            <div className="ca-modal-heading"><div><span className="ca-eyebrow">NEW RECORD</span><h2 id="ca-modal-title">{pageConfig[active]?.action || "Create record"}</h2><p>{active === "branches" ? "The database will assign the next Branch ID automatically." : "Record creation is unavailable until secure database storage is connected."}</p></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Close dialog"><X size={19}/></button></div>
+            <div className="ca-modal-heading"><div><span className="ca-eyebrow">NEW RECORD</span><h2 id="ca-modal-title">{pageConfig[active]?.action || "Create record"}</h2><p>{active === "branches" ? "The database will assign the next Branch ID automatically." : active === "employees" ? "The database will generate and assign the Employee ID automatically." : "Record creation is unavailable until secure database storage is connected."}</p></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Close dialog"><X size={19}/></button></div>
             <form onSubmit={submitRecord}>
               {active === "branches" ? (
                 <>
@@ -403,13 +524,36 @@ function AdminDashboard({ profile }) {
                   </div>
                   <p className="ca-branch-id-note">Branch ID is generated automatically by the database after creation.</p>
                 </>
+              ) : active === "employees" ? (
+                <>
+                  <div className="ca-branch-fields">
+                    <label>Employee name<input required minLength={2} maxLength={100} value={form.full_name || ""} onChange={event => setForm(current => ({...current,full_name:event.target.value}))} placeholder="Enter full name"/></label>
+                    <label>Company<select required value={form.company_id || ""} onChange={event => setForm(current => ({...current,company_id:event.target.value,branch_id:"",department_id:""}))}>
+                      <option value="" disabled>Select company</option>
+                      {employeeCompanies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
+                    </select></label>
+                    <label>Branch<select value={form.branch_id || ""} onChange={event => setForm(current => ({...current,branch_id:event.target.value}))}>
+                      <option value="">No branch assigned</option>
+                      {employeeBranches.filter(branch => branch.company_id === form.company_id).map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                    </select></label>
+                    <label>Department<select value={form.department_id || ""} onChange={event => setForm(current => ({...current,department_id:event.target.value}))}>
+                      <option value="">No department assigned</option>
+                      {employeeDepartments.filter(department => department.company_id === form.company_id).map(department => <option key={department.id} value={department.id}>{department.name}</option>)}
+                    </select></label>
+                    <label>Status<select required value={form.status || "active"} onChange={event => setForm(current => ({...current,status:event.target.value}))}>
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                    </select></label>
+                  </div>
+                  <p className="ca-branch-id-note">Employee ID is generated by the database using the first four letters of the first name and the next four-digit sequence. Example: Akhil → BZDAKHI0001.</p>
+                </>
               ) : (
                 <div className="ca-modal-fields">{(modalFields[active] || []).map(([key,label]) => <label key={key}>{label}<input required={key===modalFields[active]?.[0]?.[0]} value={form[key] || ""} onChange={event => setForm(current => ({...current,[key]:event.target.value}))} placeholder={"Enter "+label.toLowerCase()}/></label>)}</div>
               )}
               <div className="ca-modal-actions">
                 <button type="button" className="ca-button secondary" onClick={() => setModalOpen(false)}>Cancel</button>
-                <button type="submit" className="ca-button primary" disabled={active === "branches" && branchSaving}>
-                  <Plus size={16}/>{active === "branches" ? (branchSaving ? "Creating..." : "Create branch") : "Continue"}
+                <button type="submit" className="ca-button primary" disabled={(active === "branches" && branchSaving) || (active === "employees" && employeeSaving)}>
+                  <Plus size={16}/>{active === "branches" ? (branchSaving ? "Creating..." : "Create branch") : active === "employees" ? (employeeSaving ? "Creating..." : "Create employee") : "Continue"}
                 </button>
               </div>
             </form>
