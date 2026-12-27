@@ -47,7 +47,7 @@ const pageConfig = {
   companies: { title: "Companies", eyebrow: "ORGANISATION", description: "Manage the legal entities and operating companies in the group.", action: "Add company", columns: [["name","Company"],["type","Entity type"],["industry","Industry"],["location","Head office"],["employees","Employees"],["status","Status"]] },
   departments: { title: "Departments", eyebrow: "ORGANISATION", description: "Organise teams, department heads and company ownership.", action: "Add department", columns: [["name","Department"],["company","Company"],["head","Department head"],["members","Team size"],["status","Status"]] },
   roles: { title: "Roles & permissions", eyebrow: "GOVERNANCE", description: "Review access roles and their organisation-level scope.", action: "Create role", columns: [["name","Role"],["scope","Scope"],["users","Assigned users"],["permissions","Permissions"],["status","Status"]] },
-  branches: { title: "Branches", eyebrow: "ORGANISATION", description: "Maintain office locations, branch managers and operating status.", action: "Add branch", columns: [["name","Branch"],["company","Company"],["city","City"],["country","Country"],["manager","Branch manager"],["status","Status"]] },
+  branches: { title: "Branches", eyebrow: "ORGANISATION", description: "Maintain office locations, branch managers and operating status.", action: "Add branch", columns: [["name","Branch"],["officeType","Office type"],["company","Company"],["city","City"],["country","Country"],["assignedTo","Assigned staff"],["status","Status"]] },
   attendance: { title: "Attendance & leave", eyebrow: "OPERATIONS", description: "Review attendance summaries and employee leave requests.", action: "Add entry", columns: [["employee","Employee"],["date","Date"],["checkIn","Check-in"],["checkOut","Check-out"],["leave","Leave balance"],["status","Status"]] },
   payroll: { title: "Payroll", eyebrow: "FINANCE", description: "Review payroll periods, employee pay records and payment status.", action: "Prepare payroll", columns: [["employee","Employee"],["employeeId","Employee ID"],["period","Pay period"],["gross","Gross pay"],["net","Net pay"],["status","Status"]] },
   reports: { title: "Reports", eyebrow: "INSIGHTS", description: "Explore workforce, recruitment, attendance and payroll reporting.", action: "Export report", columns: [["name","Report"],["category","Category"],["frequency","Frequency"],["updated","Last updated"],["owner","Owner"],["status","Status"]] },
@@ -64,7 +64,6 @@ const modalFields = {
   companies:[["name","Company name"],["type","Entity type"],["industry","Industry"],["location","Head office"],["employees","Employees"],["status","Status"]],
   departments:[["name","Department name"],["company","Company"],["head","Department head"],["members","Team size"],["status","Status"]],
   roles:[["name","Role name"],["scope","Access scope"],["users","Assigned users"],["permissions","Permission summary"],["status","Status"]],
-  branches:[["name","Branch name"],["company","Company"],["city","City"],["country","Country"],["manager","Branch manager"],["status","Status"]],
   attendance:[["employee","Employee"],["date","Date"],["checkIn","Check-in"],["checkOut","Check-out"],["leave","Leave balance"],["status","Status"]],
   payroll:[["employee","Employee"],["employeeId","Employee ID"],["period","Pay period"],["gross","Gross pay"],["net","Net pay"],["status","Status"]],
 };
@@ -87,7 +86,9 @@ function AdminDashboard({ profile }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [rows] = useState(() => Object.fromEntries(Object.keys(pageConfig).map(key => [key, []])));
+  const [rows, setRows] = useState(() => Object.fromEntries(Object.keys(pageConfig).map(key => [key, []])));
+  const [branchesLoading, setBranchesLoading] = useState(false);
+  const [branchLoadError, setBranchLoadError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [form, setForm] = useState({});
@@ -104,6 +105,52 @@ function AdminDashboard({ profile }) {
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [sidebarOpen]);
+
+  useEffect(() => {
+    if (active !== "branches") return undefined;
+    let current = true;
+    setBranchesLoading(true);
+    setBranchLoadError("");
+
+    const loadBranches = async () => {
+      const { data, error } = await supabase
+        .from("branches")
+        .select("id,name,city,country,address,status,is_head_office,company:companies(name),assigned_profiles:user_profiles!user_profiles_branch_id_fkey(full_name,role_code)")
+        .order("is_head_office", { ascending: false })
+        .order("name", { ascending: true });
+
+      if (!current) return;
+      if (error) {
+        setRows(existing => ({ ...existing, branches: [] }));
+        setBranchLoadError("Could not load branches from Supabase.");
+        setBranchesLoading(false);
+        return;
+      }
+
+      const branchRows = (data || []).map(branch => ({
+        id: branch.id,
+        name: branch.name,
+        officeType: branch.is_head_office ? "Head Office" : "Branch",
+        company: branch.company?.name || "—",
+        city: branch.city || "—",
+        country: branch.country || "—",
+        assignedTo: (branch.assigned_profiles || [])
+          .map(person => person.full_name + " (" + person.role_code.replaceAll("_", " ") + ")")
+          .join(", ") || "—",
+        status: branch.status,
+      }));
+      setRows(existing => ({ ...existing, branches: branchRows }));
+      setBranchesLoading(false);
+    };
+
+    loadBranches().catch(() => {
+      if (!current) return;
+      setBranchLoadError("Could not load branches from Supabase.");
+      setBranchesLoading(false);
+    });
+
+    return () => { current = false; };
+  }, [active]);
 
   const filteredRows = useMemo(() => {
     const list = rows[active] || [];
@@ -272,7 +319,7 @@ function AdminDashboard({ profile }) {
                   <div className="ca-table-toolbar"><div className="ca-table-context"><b>{currentConfig.title}</b><span>{filteredRows.length} records</span></div><div className="ca-table-tools"><button type="button" className="ca-filter-button" onClick={exportRows}><Download size={15}/> Export</button>{modalFields[active] && <button type="button" className="ca-button primary" onClick={() => openCreate()}><Plus size={16}/>{currentConfig.action}</button>}<label className="ca-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={"Search "+currentConfig.title.toLowerCase()}/></label><button type="button" className="ca-filter-button" onClick={() => setSearch("")}><Filter size={15}/> Clear</button></div></div>
                   <div className="ca-table-wrap"><table><thead><tr>{currentConfig.columns.map(([,label]) => <th key={label}>{label}</th>)}</tr></thead><tbody>
                     {filteredRows.map((row,index) => <tr key={index}>{currentConfig.columns.map(([key]) => <td key={key}>{key==="status" || key==="stage" ? <StatusTag value={row[key]}/> : ["name","title","candidate","employee","action"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> : row[key] || "—"}</td>)}</tr>)}
-                    {!filteredRows.length && <tr><td className="ca-empty" colSpan={currentConfig.columns.length}>No records available.</td></tr>}
+                    {!filteredRows.length && <tr><td className="ca-empty" colSpan={currentConfig.columns.length}>{active === "branches" && branchesLoading ? "Loading branches..." : active === "branches" && branchLoadError ? branchLoadError : "No records available."}</td></tr>}
                   </tbody></table></div>
                   <div className="ca-table-footer"><span>Showing {filteredRows.length} records</span></div>
                 </section>
