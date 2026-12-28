@@ -99,6 +99,12 @@ function AdminDashboard({ profile }) {
   const [employeeDepartments, setEmployeeDepartments] = useState([]);
   const [employeeRefresh, setEmployeeRefresh] = useState(0);
   const [employeeSaving, setEmployeeSaving] = useState(false);
+  const [jobsLoading, setJobsLoading] = useState(false);
+  const [jobLoadError, setJobLoadError] = useState("");
+  const [jobCompanies, setJobCompanies] = useState([]);
+  const [jobDepartments, setJobDepartments] = useState([]);
+  const [jobRefresh, setJobRefresh] = useState(0);
+  const [jobSaving, setJobSaving] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [form, setForm] = useState({});
@@ -244,6 +250,70 @@ function AdminDashboard({ profile }) {
     return () => { current = false; };
   }, [active, employeeRefresh]);
 
+  useEffect(() => {
+    if (active !== "jobs") return undefined;
+    let current = true;
+    setJobsLoading(true);
+    setJobLoadError("");
+
+    const loadJobs = async () => {
+      const [
+        { data, error },
+        { data: companies, error: companyError },
+        { data: departments, error: departmentError },
+      ] = await Promise.all([
+        supabase
+          .from("jobs")
+          .select("id,title,description,requirements,location,employment_type,workplace_type,openings,application_deadline,applicant_count,status,created_at,company:companies(name),department:departments(name)")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("companies")
+          .select("id,name")
+          .eq("status", "active")
+          .order("name", { ascending: true }),
+        supabase
+          .from("departments")
+          .select("id,company_id,name")
+          .eq("status", "active")
+          .order("name", { ascending: true }),
+      ]);
+
+      if (!current) return;
+      if (error || companyError || departmentError) {
+        setRows(existing => ({ ...existing, jobs: [] }));
+        setJobCompanies([]);
+        setJobDepartments([]);
+        setJobLoadError(error?.message || companyError?.message || departmentError?.message || "Could not load job listings.");
+        setJobsLoading(false);
+        return;
+      }
+
+      setJobCompanies(companies || []);
+      setJobDepartments(departments || []);
+      setRows(existing => ({
+        ...existing,
+        jobs: (data || []).map(job => ({
+          id: job.id,
+          title: job.title,
+          department: job.department?.name || "—",
+          company: job.company?.name || "—",
+          applicants: job.applicant_count ?? 0,
+          location: job.location,
+          status: job.status,
+        })),
+      }));
+      setJobsLoading(false);
+    };
+
+    loadJobs().catch(error => {
+      if (!current) return;
+      setJobLoadError(error?.message || "Could not load job listings from Supabase.");
+      setJobsLoading(false);
+    });
+
+    return () => { current = false; };
+  }, [active, jobRefresh]);
+
   const filteredRows = useMemo(() => {
     const list = rows[active] || [];
     if (!search.trim()) return list;
@@ -275,7 +345,9 @@ function AdminDashboard({ profile }) {
         ? { company_id: profile?.company_id || "" }
         : id === "employees"
           ? { company_id: profile?.company_id || "", status: "active" }
-          : {}
+          : id === "jobs"
+            ? { company_id: profile?.company_id || "", status: "draft", openings: "1", employment_type: "full_time", workplace_type: "on_site" }
+            : {}
     );
     setModalOpen(true);
     setSidebarOpen(false);
@@ -354,6 +426,67 @@ function AdminDashboard({ profile }) {
         setToast(error?.message || "Could not create employee.");
       } finally {
         setEmployeeSaving(false);
+      }
+      return;
+    }
+
+    if (active === "jobs") {
+      const title = (form.title || "").trim();
+      const description = (form.description || "").trim();
+      const location = (form.location || "").trim();
+      const openings = Number(form.openings || 1);
+      const salaryMin = form.salary_min === "" || form.salary_min == null ? null : Number(form.salary_min);
+      const salaryMax = form.salary_max === "" || form.salary_max == null ? null : Number(form.salary_max);
+      const hasSalary = salaryMin !== null || salaryMax !== null;
+      const currencyCode = hasSalary ? (form.currency_code || "").trim().toUpperCase() : null;
+
+      if (title.length < 3 || title.length > 120 || description.length < 20 || description.length > 10000 || location.length < 2 || location.length > 160 || !form.company_id || !Number.isInteger(openings) || openings < 1 || openings > 1000) {
+        setToast("Complete the required job details. The description must contain at least 20 characters.");
+        return;
+      }
+      if ((salaryMin !== null && (!Number.isFinite(salaryMin) || salaryMin < 0)) || (salaryMax !== null && (!Number.isFinite(salaryMax) || salaryMax < 0)) || (salaryMin !== null && salaryMax !== null && salaryMax < salaryMin)) {
+        setToast("Enter a valid salary range.");
+        return;
+      }
+      if (hasSalary && !/^[A-Z]{3}$/.test(currencyCode || "")) {
+        setToast("Choose a valid three-letter salary currency code.");
+        return;
+      }
+
+      setJobSaving(true);
+      try {
+        const { data, error } = await supabase
+          .from("jobs")
+          .insert({
+            title,
+            description,
+            requirements: (form.requirements || "").trim() || null,
+            company_id: form.company_id,
+            department_id: form.department_id || null,
+            location,
+            employment_type: form.employment_type || "full_time",
+            workplace_type: form.workplace_type || "on_site",
+            openings,
+            salary_min: salaryMin,
+            salary_max: salaryMax,
+            currency_code: currencyCode,
+            application_deadline: form.application_deadline || null,
+            status: form.status || "draft",
+          })
+          .select("id,title,status")
+          .single();
+
+        if (error) throw error;
+
+        setModalOpen(false);
+        setForm({});
+        setJobRefresh(value => value + 1);
+        setToast("Job " + (data.status === "open" ? "published" : "saved as draft") + ": " + data.title);
+        window.setTimeout(() => setToast(""), 4500);
+      } catch (error) {
+        setToast(error?.message || "Could not create job listing.");
+      } finally {
+        setJobSaving(false);
       }
       return;
     }
@@ -492,7 +625,7 @@ function AdminDashboard({ profile }) {
                   <div className="ca-table-toolbar"><div className="ca-table-context"><b>{currentConfig.title}</b><span>{filteredRows.length} records</span></div><div className="ca-table-tools"><button type="button" className="ca-filter-button" onClick={exportRows}><Download size={15}/> Export</button>{(modalFields[active] || active === "branches") && <button type="button" className="ca-button primary" onClick={() => openCreate()}><Plus size={16}/>{currentConfig.action}</button>}<label className="ca-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={"Search "+currentConfig.title.toLowerCase()}/></label><button type="button" className="ca-filter-button" onClick={() => setSearch("")}><Filter size={15}/> Clear</button></div></div>
                   <div className="ca-table-wrap"><table><thead><tr>{currentConfig.columns.map(([,label]) => <th key={label}>{label}</th>)}</tr></thead><tbody>
                     {filteredRows.map((row,index) => <tr key={index}>{currentConfig.columns.map(([key]) => <td key={key}>{key==="status" || key==="stage" ? <StatusTag value={row[key]}/> : ["name","title","candidate","employee","action"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> : row[key] || "—"}</td>)}</tr>)}
-                    {!filteredRows.length && <tr><td className="ca-empty" colSpan={currentConfig.columns.length}>{active === "branches" && branchesLoading ? "Loading branches..." : active === "branches" && branchLoadError ? branchLoadError : active === "employees" && employeesLoading ? "Loading employees..." : active === "employees" && employeeLoadError ? employeeLoadError : "No records available."}</td></tr>}
+                    {!filteredRows.length && <tr><td className="ca-empty" colSpan={currentConfig.columns.length}>{active === "branches" && branchesLoading ? "Loading branches..." : active === "branches" && branchLoadError ? branchLoadError : active === "employees" && employeesLoading ? "Loading employees..." : active === "employees" && employeeLoadError ? employeeLoadError : active === "jobs" && jobsLoading ? "Loading job listings..." : active === "jobs" && jobLoadError ? jobLoadError : "No records available."}</td></tr>}
                   </tbody></table></div>
                   <div className="ca-table-footer"><span>Showing {filteredRows.length} records</span></div>
                 </section>
@@ -507,7 +640,7 @@ function AdminDashboard({ profile }) {
       {modalOpen && (
         <div className="ca-modal-backdrop" onMouseDown={() => setModalOpen(false)}>
           <section className="ca-modal" role="dialog" aria-modal="true" aria-labelledby="ca-modal-title" onMouseDown={event => event.stopPropagation()}>
-            <div className="ca-modal-heading"><div><span className="ca-eyebrow">NEW RECORD</span><h2 id="ca-modal-title">{pageConfig[active]?.action || "Create record"}</h2><p>{active === "branches" ? "The database will assign the next Branch ID automatically." : active === "employees" ? "The database will generate and assign the Employee ID automatically." : "Record creation is unavailable until secure database storage is connected."}</p></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Close dialog"><X size={19}/></button></div>
+            <div className="ca-modal-heading"><div><span className="ca-eyebrow">NEW RECORD</span><h2 id="ca-modal-title">{pageConfig[active]?.action || "Create record"}</h2><p>{active === "branches" ? "The database will assign the next Branch ID automatically." : active === "employees" ? "The database will generate and assign the Employee ID automatically." : active === "jobs" ? "Create a vacancy with company, department, location and application details." : "Record creation is unavailable until secure database storage is connected."}</p></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Close dialog"><X size={19}/></button></div>
             <form onSubmit={submitRecord}>
               {active === "branches" ? (
                 <>
@@ -547,13 +680,44 @@ function AdminDashboard({ profile }) {
                   </div>
                   <p className="ca-branch-id-note">Employee ID is generated by the database using the first four letters of the first name and the next four-digit sequence. Example: Akhil → BZDAKHI0001.</p>
                 </>
+              ) : active === "jobs" ? (
+                <div className="ca-branch-fields ca-job-fields">
+                  <label>Job title<input required minLength={3} maxLength={120} value={form.title || ""} onChange={event => setForm(current => ({...current,title:event.target.value}))} placeholder="e.g. Senior Software Engineer"/></label>
+                  <label>Company<select required value={form.company_id || ""} onChange={event => setForm(current => ({...current,company_id:event.target.value,department_id:""}))}>
+                    <option value="" disabled>Select company</option>
+                    {jobCompanies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
+                  </select></label>
+                  <label>Department<select value={form.department_id || ""} onChange={event => setForm(current => ({...current,department_id:event.target.value}))}>
+                    <option value="">No department</option>
+                    {jobDepartments.filter(department => department.company_id === form.company_id).map(department => <option key={department.id} value={department.id}>{department.name}</option>)}
+                  </select></label>
+                  <label>Job location<input required maxLength={160} value={form.location || ""} onChange={event => setForm(current => ({...current,location:event.target.value}))} placeholder="e.g. London, United Kingdom"/></label>
+                  <label>Employment type<select required value={form.employment_type || "full_time"} onChange={event => setForm(current => ({...current,employment_type:event.target.value}))}>
+                    <option value="full_time">Full-time</option><option value="part_time">Part-time</option><option value="contract">Contract</option><option value="temporary">Temporary</option><option value="internship">Internship</option>
+                  </select></label>
+                  <label>Work arrangement<select required value={form.workplace_type || "on_site"} onChange={event => setForm(current => ({...current,workplace_type:event.target.value}))}>
+                    <option value="on_site">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option>
+                  </select></label>
+                  <label>Number of openings<input required type="number" min="1" max="1000" step="1" value={form.openings || "1"} onChange={event => setForm(current => ({...current,openings:event.target.value}))}/></label>
+                  <label>Application deadline<input type="date" value={form.application_deadline || ""} onChange={event => setForm(current => ({...current,application_deadline:event.target.value}))}/></label>
+                  <label>Minimum salary (optional)<input type="number" min="0" step="0.01" value={form.salary_min ?? ""} onChange={event => setForm(current => ({...current,salary_min:event.target.value}))} placeholder="e.g. 30000"/></label>
+                  <label>Maximum salary (optional)<input type="number" min="0" step="0.01" value={form.salary_max ?? ""} onChange={event => setForm(current => ({...current,salary_max:event.target.value}))} placeholder="e.g. 45000"/></label>
+                  <label>Salary currency<select value={form.currency_code || ""} onChange={event => setForm(current => ({...current,currency_code:event.target.value}))}>
+                    <option value="">Not specified</option><option value="GBP">GBP (£)</option><option value="USD">USD ($)</option><option value="INR">INR (₹)</option><option value="EUR">EUR (€)</option>
+                  </select></label>
+                  <label>Listing status<select required value={form.status || "draft"} onChange={event => setForm(current => ({...current,status:event.target.value}))}>
+                    <option value="draft">Save as draft</option><option value="open">Publish job</option>
+                  </select></label>
+                  <label className="ca-job-description">Job description<textarea required minLength={20} maxLength={10000} rows="5" value={form.description || ""} onChange={event => setForm(current => ({...current,description:event.target.value}))} placeholder="Describe the role, responsibilities and what the successful candidate will do."/></label>
+                  <label className="ca-job-description">Requirements (optional)<textarea maxLength={10000} rows="4" value={form.requirements || ""} onChange={event => setForm(current => ({...current,requirements:event.target.value}))} placeholder="List experience, qualifications and skills required."/></label>
+                </div>
               ) : (
                 <div className="ca-modal-fields">{(modalFields[active] || []).map(([key,label]) => <label key={key}>{label}<input required={key===modalFields[active]?.[0]?.[0]} value={form[key] || ""} onChange={event => setForm(current => ({...current,[key]:event.target.value}))} placeholder={"Enter "+label.toLowerCase()}/></label>)}</div>
               )}
               <div className="ca-modal-actions">
                 <button type="button" className="ca-button secondary" onClick={() => setModalOpen(false)}>Cancel</button>
-                <button type="submit" className="ca-button primary" disabled={(active === "branches" && branchSaving) || (active === "employees" && employeeSaving)}>
-                  <Plus size={16}/>{active === "branches" ? (branchSaving ? "Creating..." : "Create branch") : active === "employees" ? (employeeSaving ? "Creating..." : "Create employee") : "Continue"}
+                <button type="submit" className="ca-button primary" disabled={(active === "branches" && branchSaving) || (active === "employees" && employeeSaving) || (active === "jobs" && jobSaving)}>
+                  <Plus size={16}/>{active === "branches" ? (branchSaving ? "Creating..." : "Create branch") : active === "employees" ? (employeeSaving ? "Creating..." : "Create employee") : active === "jobs" ? (jobSaving ? "Saving..." : form.status === "open" ? "Publish job" : "Save job draft") : "Continue"}
                 </button>
               </div>
             </form>
