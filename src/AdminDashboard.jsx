@@ -334,10 +334,15 @@ function AdminDashboard({ profile }) {
         { data: companies, error: companyError },
         { data: branches, error: branchError },
         { data: departments, error: departmentError },
+        { data: countries, error: countryError },
+        { data: employeeTypes, error: employeeTypeError },
+        { data: shifts, error: shiftError },
+        { data: educationLevels, error: educationError },
+        { data: maritalStatuses, error: maritalError },
       ] = await Promise.all([
         supabase
           .from("employees")
-          .select("id,employee_code,full_name,company_id,branch_id,department_id,status,created_at,company:companies(name),branch:branches(name),department:departments(name)")
+          .select("id,employee_code,full_name,company_id,branch_id,department_id,status,country_iso2,employee_type_code,work_shift_code,education_level_code,marital_status_code,created_at,company:companies(name),branch:branches(name),department:departments(name),country:countries!employees_country_iso2_fkey(name),employee_type:employee_types!employees_employee_type_code_fkey(name),work_shift:work_shifts!employees_work_shift_code_fkey(name),education_level:education_levels!employees_education_level_code_fkey(name),marital_status:marital_statuses!employees_marital_status_code_fkey(name)")
           .order("created_at", { ascending: false }),
         supabase
           .from("companies")
@@ -354,15 +359,25 @@ function AdminDashboard({ profile }) {
           .select("id,company_id,name")
           .eq("status", "active")
           .order("name", { ascending: true }),
+        supabase.from("countries").select("iso2,name,phone_code").eq("is_active", true).order("name", { ascending: true }),
+        supabase.from("employee_types").select("code,name").eq("is_active", true).order("sort_order", { ascending: true }),
+        supabase.from("work_shifts").select("code,name").eq("is_active", true).order("sort_order", { ascending: true }),
+        supabase.from("education_levels").select("code,name").eq("is_active", true).order("sort_order", { ascending: true }),
+        supabase.from("marital_statuses").select("code,name").eq("is_active", true).order("sort_order", { ascending: true }),
       ]);
 
       if (!current) return;
-      if (error || companyError || branchError || departmentError) {
+      if (error || companyError || branchError || departmentError || countryError || employeeTypeError || shiftError || educationError || maritalError) {
         setRows(existing => ({ ...existing, employees: [] }));
         setEmployeeCompanies([]);
         setEmployeeBranches([]);
         setEmployeeDepartments([]);
-        setEmployeeLoadError(error?.message || companyError?.message || branchError?.message || departmentError?.message || "Could not load employee records.");
+        setEmployeeCountries([]);
+        setEmployeeTypes([]);
+        setEmployeeShifts([]);
+        setEmployeeEducationLevels([]);
+        setEmployeeMaritalStatuses([]);
+        setEmployeeLoadError(error?.message || companyError?.message || branchError?.message || departmentError?.message || countryError?.message || employeeTypeError?.message || shiftError?.message || educationError?.message || maritalError?.message || "Could not load employee records and master-data options.");
         setEmployeesLoading(false);
         return;
       }
@@ -370,6 +385,11 @@ function AdminDashboard({ profile }) {
       setEmployeeCompanies(companies || []);
       setEmployeeBranches(branches || []);
       setEmployeeDepartments(departments || []);
+      setEmployeeCountries(countries || []);
+      setEmployeeTypes(employeeTypes || []);
+      setEmployeeShifts(shifts || []);
+      setEmployeeEducationLevels(educationLevels || []);
+      setEmployeeMaritalStatuses(maritalStatuses || []);
       setRows(existing => ({
         ...existing,
         employees: (data || []).map(employee => ({
@@ -377,6 +397,9 @@ function AdminDashboard({ profile }) {
           name: employee.full_name,
           employeeId: employee.employee_code,
           department: employee.department?.name || "—",
+          employeeType: employee.employee_type?.name || "—",
+          workShift: employee.work_shift?.name || "—",
+          country: employee.country?.name || "—",
           company: employee.company?.name || "—",
           branch: employee.branch?.name || "—",
           status: employee.status,
@@ -407,10 +430,12 @@ function AdminDashboard({ profile }) {
         { data: departments, error: departmentError },
         { data: employmentTypes, error: employmentTypeError },
         { data: workArrangements, error: workArrangementError },
+        { data: categories, error: categoryError },
+        { data: currencies, error: currencyError },
       ] = await Promise.all([
         supabase
           .from("jobs")
-          .select("id,title,description,requirements,location,employment_type,workplace_type,openings,application_deadline,applicant_count,status,created_at,company:companies(name),department:departments(name),employment_option:employment_types!jobs_employment_type_fkey(label),work_arrangement:work_arrangements!jobs_workplace_type_fkey(label)")
+          .select("id,title,description,requirements,location,employment_type,workplace_type,job_category_code,openings,application_deadline,applicant_count,status,created_at,company:companies(name),department:departments(name),employment_option:employment_types!jobs_employment_type_fkey(label),work_arrangement:work_arrangements!jobs_workplace_type_fkey(label),job_category:job_categories!jobs_job_category_code_fkey(name)")
           .order("created_at", { ascending: false }),
         supabase
           .from("companies")
@@ -434,16 +459,20 @@ function AdminDashboard({ profile }) {
           .eq("is_active", true)
           .order("sort_order", { ascending: true })
           .order("label", { ascending: true }),
+        supabase.from("job_categories").select("code,name").eq("is_active", true).order("sort_order", { ascending: true }),
+        supabase.from("currencies").select("code,name,symbol").eq("is_active", true).order("name", { ascending: true }),
       ]);
 
       if (!current) return;
-      if (error || companyError || departmentError || employmentTypeError || workArrangementError) {
+      if (error || companyError || departmentError || employmentTypeError || workArrangementError || categoryError || currencyError) {
         setRows(existing => ({ ...existing, jobs: [] }));
         setJobCompanies([]);
         setJobDepartments([]);
         setJobEmploymentTypes([]);
         setJobWorkArrangements([]);
-        setJobLoadError(error?.message || companyError?.message || departmentError?.message || employmentTypeError?.message || workArrangementError?.message || "Could not load job listings and classification options.");
+        setJobCategories([]);
+        setJobCurrencies([]);
+        setJobLoadError(error?.message || companyError?.message || departmentError?.message || employmentTypeError?.message || workArrangementError?.message || categoryError?.message || currencyError?.message || "Could not load job listings and classification options.");
         setJobsLoading(false);
         return;
       }
@@ -452,12 +481,15 @@ function AdminDashboard({ profile }) {
       setJobDepartments(departments || []);
       setJobEmploymentTypes(employmentTypes || []);
       setJobWorkArrangements(workArrangements || []);
+      setJobCategories(categories || []);
+      setJobCurrencies(currencies || []);
       setRows(existing => ({
         ...existing,
         jobs: (data || []).map(job => ({
           id: job.id,
           title: job.title,
           department: job.department?.name || "—",
+          jobCategory: job.job_category?.name || "—",
           company: job.company?.name || "—",
           employmentType: job.employment_option?.label || job.employment_type,
           workArrangement: job.work_arrangement?.label || job.workplace_type,
