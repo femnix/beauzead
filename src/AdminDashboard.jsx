@@ -105,6 +105,12 @@ function AdminDashboard({ profile }) {
   const [jobDepartments, setJobDepartments] = useState([]);
   const [jobRefresh, setJobRefresh] = useState(0);
   const [jobSaving, setJobSaving] = useState(false);
+  const [departmentsLoading, setDepartmentsLoading] = useState(false);
+  const [departmentLoadError, setDepartmentLoadError] = useState("");
+  const [departmentCompanies, setDepartmentCompanies] = useState([]);
+  const [departmentHeads, setDepartmentHeads] = useState([]);
+  const [departmentRefresh, setDepartmentRefresh] = useState(0);
+  const [departmentSaving, setDepartmentSaving] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [form, setForm] = useState({});
@@ -314,6 +320,81 @@ function AdminDashboard({ profile }) {
     return () => { current = false; };
   }, [active, jobRefresh]);
 
+  useEffect(() => {
+    if (active !== "departments") return undefined;
+    let current = true;
+    setDepartmentsLoading(true);
+    setDepartmentLoadError("");
+
+    const loadDepartments = async () => {
+      const [
+        { data, error },
+        { data: companies, error: companyError },
+        { data: heads, error: headError },
+        { data: employeeRows, error: employeeError },
+      ] = await Promise.all([
+        supabase
+          .from("departments")
+          .select("id,company_id,name,description,head_profile_id,status,created_at,company:companies(name),head:user_profiles!departments_head_profile_id_fkey(full_name)")
+          .order("name", { ascending: true }),
+        supabase
+          .from("companies")
+          .select("id,name")
+          .eq("status", "active")
+          .order("name", { ascending: true }),
+        supabase
+          .from("user_profiles")
+          .select("id,full_name,role_code,company_id")
+          .eq("is_active", true)
+          .order("full_name", { ascending: true }),
+        supabase
+          .from("employees")
+          .select("department_id")
+          .not("department_id", "is", null),
+      ]);
+
+      if (!current) return;
+      if (error || companyError || headError) {
+        setRows(existing => ({ ...existing, departments: [] }));
+        setDepartmentCompanies([]);
+        setDepartmentHeads([]);
+        setDepartmentLoadError(error?.message || companyError?.message || headError?.message || "Could not load department records.");
+        setDepartmentsLoading(false);
+        return;
+      }
+
+      const memberCounts = (employeeRows || []).reduce((counts, employee) => {
+        if (employee.department_id) {
+          counts[employee.department_id] = (counts[employee.department_id] || 0) + 1;
+        }
+        return counts;
+      }, {});
+
+      setDepartmentCompanies(companies || []);
+      setDepartmentHeads(heads || []);
+      setRows(existing => ({
+        ...existing,
+        departments: (data || []).map(department => ({
+          id: department.id,
+          name: department.name,
+          company: department.company?.name || "—",
+          head: department.head?.full_name || "—",
+          members: employeeError ? "—" : (memberCounts[department.id] || 0),
+          status: department.status,
+        })),
+      }));
+      setDepartmentsLoading(false);
+    };
+
+    loadDepartments().catch(error => {
+      if (!current) return;
+      setDepartmentLoadError(error?.message || "Could not load departments from Supabase.");
+      setDepartmentsLoading(false);
+    });
+
+    return () => { current = false; };
+  }, [active, departmentRefresh]);
+
   const filteredRows = useMemo(() => {
     const list = rows[active] || [];
     if (!search.trim()) return list;
@@ -347,7 +428,9 @@ function AdminDashboard({ profile }) {
           ? { company_id: profile?.company_id || "", status: "active" }
           : id === "jobs"
             ? { company_id: profile?.company_id || "", status: "draft", openings: "1", employment_type: "full_time", workplace_type: "on_site" }
-            : {}
+            : id === "departments"
+              ? { company_id: profile?.company_id || "", status: "active" }
+              : {}
     );
     setModalOpen(true);
     setSidebarOpen(false);
@@ -491,6 +574,43 @@ function AdminDashboard({ profile }) {
       return;
     }
 
+    if (active === "departments") {
+      const name = (form.name || "").trim();
+      const description = (form.description || "").trim();
+      if (name.length < 2 || name.length > 100 || !form.company_id || description.length > 3000) {
+        setToast("Enter a department name, select a company, and keep the description within 3,000 characters.");
+        return;
+      }
+
+      setDepartmentSaving(true);
+      try {
+        const { data, error } = await supabase
+          .from("departments")
+          .insert({
+            company_id: form.company_id,
+            name,
+            description: description || null,
+            head_profile_id: form.head_profile_id || null,
+            status: form.status || "active",
+          })
+          .select("id,name")
+          .single();
+
+        if (error) throw error;
+
+        setModalOpen(false);
+        setForm({});
+        setDepartmentRefresh(value => value + 1);
+        setToast("Department created: " + data.name);
+        window.setTimeout(() => setToast(""), 4500);
+      } catch (error) {
+        setToast(error?.message || "Could not create department.");
+      } finally {
+        setDepartmentSaving(false);
+      }
+      return;
+    }
+
     const fields = modalFields[active] || [];
     if (!fields.length || !form[fields[0][0]]?.trim()) return;
     setModalOpen(false);
@@ -625,7 +745,7 @@ function AdminDashboard({ profile }) {
                   <div className="ca-table-toolbar"><div className="ca-table-context"><b>{currentConfig.title}</b><span>{filteredRows.length} records</span></div><div className="ca-table-tools"><button type="button" className="ca-filter-button" onClick={exportRows}><Download size={15}/> Export</button>{(modalFields[active] || active === "branches") && <button type="button" className="ca-button primary" onClick={() => openCreate()}><Plus size={16}/>{currentConfig.action}</button>}<label className="ca-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={"Search "+currentConfig.title.toLowerCase()}/></label><button type="button" className="ca-filter-button" onClick={() => setSearch("")}><Filter size={15}/> Clear</button></div></div>
                   <div className="ca-table-wrap"><table><thead><tr>{currentConfig.columns.map(([,label]) => <th key={label}>{label}</th>)}</tr></thead><tbody>
                     {filteredRows.map((row,index) => <tr key={index}>{currentConfig.columns.map(([key]) => <td key={key}>{key==="status" || key==="stage" ? <StatusTag value={row[key]}/> : ["name","title","candidate","employee","action"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> : row[key] || "—"}</td>)}</tr>)}
-                    {!filteredRows.length && <tr><td className="ca-empty" colSpan={currentConfig.columns.length}>{active === "branches" && branchesLoading ? "Loading branches..." : active === "branches" && branchLoadError ? branchLoadError : active === "employees" && employeesLoading ? "Loading employees..." : active === "employees" && employeeLoadError ? employeeLoadError : active === "jobs" && jobsLoading ? "Loading job listings..." : active === "jobs" && jobLoadError ? jobLoadError : "No records available."}</td></tr>}
+                    {!filteredRows.length && <tr><td className="ca-empty" colSpan={currentConfig.columns.length}>{active === "branches" && branchesLoading ? "Loading branches..." : active === "branches" && branchLoadError ? branchLoadError : active === "employees" && employeesLoading ? "Loading employees..." : active === "employees" && employeeLoadError ? employeeLoadError : active === "jobs" && jobsLoading ? "Loading job listings..." : active === "jobs" && jobLoadError ? jobLoadError : active === "departments" && departmentsLoading ? "Loading departments..." : active === "departments" && departmentLoadError ? departmentLoadError : "No records available."}</td></tr>}
                   </tbody></table></div>
                   <div className="ca-table-footer"><span>Showing {filteredRows.length} records</span></div>
                 </section>
@@ -640,7 +760,7 @@ function AdminDashboard({ profile }) {
       {modalOpen && (
         <div className="ca-modal-backdrop" onMouseDown={() => setModalOpen(false)}>
           <section className={"ca-modal " + (active === "jobs" ? "ca-job-modal" : "")} role="dialog" aria-modal="true" aria-labelledby="ca-modal-title" onMouseDown={event => event.stopPropagation()}>
-            <div className="ca-modal-heading"><div><span className="ca-eyebrow">NEW RECORD</span><h2 id="ca-modal-title">{pageConfig[active]?.action || "Create record"}</h2><p>{active === "branches" ? "The database will assign the next Branch ID automatically." : active === "employees" ? "The database will generate and assign the Employee ID automatically." : active === "jobs" ? "Create a vacancy with company, department, location and application details." : "Record creation is unavailable until secure database storage is connected."}</p></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Close dialog"><X size={19}/></button></div>
+            <div className="ca-modal-heading"><div><span className="ca-eyebrow">NEW RECORD</span><h2 id="ca-modal-title">{pageConfig[active]?.action || "Create record"}</h2><p>{active === "branches" ? "The database will assign the next Branch ID automatically." : active === "employees" ? "The database will generate and assign the Employee ID automatically." : active === "jobs" ? "Create a vacancy with company, department, location and application details." : active === "departments" ? "Create a department and assign it to an active company." : "Record creation is unavailable until secure database storage is connected."}</p></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Close dialog"><X size={19}/></button></div>
             <form onSubmit={submitRecord}>
               {active === "branches" ? (
                 <>
@@ -680,6 +800,23 @@ function AdminDashboard({ profile }) {
                   </div>
                   <p className="ca-branch-id-note">Employee ID is generated by the database using the first four letters of the first name and the next four-digit sequence. Example: Akhil → BZDAKHI0001.</p>
                 </>
+              ) : active === "departments" ? (
+                <div className="ca-branch-fields ca-department-fields">
+                  <label>Department name<input required minLength={2} maxLength={100} value={form.name || ""} onChange={event => setForm(current => ({...current,name:event.target.value}))} placeholder="e.g. Human Resources"/></label>
+                  <label>Company<select required value={form.company_id || ""} onChange={event => setForm(current => ({...current,company_id:event.target.value,head_profile_id:""}))}>
+                    <option value="" disabled>Select company</option>
+                    {departmentCompanies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
+                  </select></label>
+                  <label>Department head (optional)<select value={form.head_profile_id || ""} onChange={event => setForm(current => ({...current,head_profile_id:event.target.value}))}>
+                    <option value="">No department head assigned</option>
+                    {departmentHeads.filter(head => head.company_id === form.company_id).map(head => <option key={head.id} value={head.id}>{head.full_name} · {(head.role_code || "user").replaceAll("_", " ")}</option>)}
+                  </select></label>
+                  <label>Status<select required value={form.status || "active"} onChange={event => setForm(current => ({...current,status:event.target.value}))}>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </select></label>
+                  <label className="ca-department-description">Description (optional)<textarea maxLength={3000} rows="4" value={form.description || ""} onChange={event => setForm(current => ({...current,description:event.target.value}))} placeholder="Describe the department's responsibilities and scope."/></label>
+                </div>
               ) : active === "jobs" ? (
                 <div className="ca-branch-fields ca-job-fields">
                   <label>Job title<input required minLength={3} maxLength={120} value={form.title || ""} onChange={event => setForm(current => ({...current,title:event.target.value}))} placeholder="e.g. Senior Software Engineer"/></label>
@@ -716,8 +853,8 @@ function AdminDashboard({ profile }) {
               )}
               <div className="ca-modal-actions">
                 <button type="button" className="ca-button secondary" onClick={() => setModalOpen(false)}>Cancel</button>
-                <button type="submit" className="ca-button primary" disabled={(active === "branches" && branchSaving) || (active === "employees" && employeeSaving) || (active === "jobs" && jobSaving)}>
-                  <Plus size={16}/>{active === "branches" ? (branchSaving ? "Creating..." : "Create branch") : active === "employees" ? (employeeSaving ? "Creating..." : "Create employee") : active === "jobs" ? (jobSaving ? "Saving..." : form.status === "open" ? "Publish job" : "Save job draft") : "Continue"}
+                <button type="submit" className="ca-button primary" disabled={(active === "branches" && branchSaving) || (active === "employees" && employeeSaving) || (active === "jobs" && jobSaving) || (active === "departments" && departmentSaving)}>
+                  <Plus size={16}/>{active === "branches" ? (branchSaving ? "Creating..." : "Create branch") : active === "employees" ? (employeeSaving ? "Creating..." : "Create employee") : active === "jobs" ? (jobSaving ? "Saving..." : form.status === "open" ? "Publish job" : "Save job draft") : active === "departments" ? (departmentSaving ? "Creating..." : "Create department") : "Continue"}
                 </button>
               </div>
             </form>
