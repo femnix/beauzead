@@ -41,7 +41,7 @@ const navGroups = [
 const pageConfig = {
   users: { title: "User management", eyebrow: "PEOPLE", description: "Manage portal accounts, access status and company assignments.", action: "Add user", columns: [["name","Name"],["userId","User ID"],["role","Role"],["company","Company"],["status","Status"],["lastActive","Last active"]] },
   employees: { title: "Employees", eyebrow: "PEOPLE", description: "Maintain employee records, reporting lines and employment details.", action: "Add employee", columns: [["name","Employee"],["employeeId","Employee ID"],["department","Department"],["company","Company"],["branch","Branch"],["status","Status"]] },
-  jobs: { title: "Job listings", eyebrow: "TALENT ACQUISITION", description: "Create vacancies and monitor applications across the group.", action: "Create job", columns: [["title","Position"],["department","Department"],["company","Company"],["applicants","Applicants"],["location","Location"],["status","Status"]] },
+  jobs: { title: "Job listings", eyebrow: "TALENT ACQUISITION", description: "Create vacancies and monitor applications across the group.", action: "Create job", columns: [["title","Position"],["department","Department"],["company","Company"],["employmentType","Employment type"],["workArrangement","Work arrangement"],["applicants","Applicants"],["location","Location"],["status","Status"]] },
   candidates: { title: "Candidates", eyebrow: "TALENT ACQUISITION", description: "Track applicants, candidate stages and recruitment progress.", action: "Add candidate", columns: [["name","Candidate"],["position","Applied for"],["source","Source"],["applied","Applied"],["stage","Stage"],["status","Status"]] },
   interviews: { title: "Interviews", eyebrow: "TALENT ACQUISITION", description: "Coordinate interview schedules, panels and candidate outcomes.", action: "Schedule interview", columns: [["candidate","Candidate"],["position","Position"],["interviewer","Interviewer"],["date","Date"],["time","Time"],["status","Status"]] },
   companies: { title: "Companies", eyebrow: "ORGANISATION", description: "Manage the legal entities and operating companies in the group.", action: "Add company", columns: [["name","Company"],["type","Entity type"],["industry","Industry"],["location","Head office"],["employees","Employees"],["status","Status"]] },
@@ -103,6 +103,8 @@ function AdminDashboard({ profile }) {
   const [jobLoadError, setJobLoadError] = useState("");
   const [jobCompanies, setJobCompanies] = useState([]);
   const [jobDepartments, setJobDepartments] = useState([]);
+  const [jobEmploymentTypes, setJobEmploymentTypes] = useState([]);
+  const [jobWorkArrangements, setJobWorkArrangements] = useState([]);
   const [jobRefresh, setJobRefresh] = useState(0);
   const [jobSaving, setJobSaving] = useState(false);
   const [departmentsLoading, setDepartmentsLoading] = useState(false);
@@ -267,10 +269,12 @@ function AdminDashboard({ profile }) {
         { data, error },
         { data: companies, error: companyError },
         { data: departments, error: departmentError },
+        { data: employmentTypes, error: employmentTypeError },
+        { data: workArrangements, error: workArrangementError },
       ] = await Promise.all([
         supabase
           .from("jobs")
-          .select("id,title,description,requirements,location,employment_type,workplace_type,openings,application_deadline,applicant_count,status,created_at,company:companies(name),department:departments(name)")
+          .select("id,title,description,requirements,location,employment_type,workplace_type,openings,application_deadline,applicant_count,status,created_at,company:companies(name),department:departments(name),employment_option:employment_types!jobs_employment_type_fkey(label),work_arrangement:work_arrangements!jobs_workplace_type_fkey(label)")
           .order("created_at", { ascending: false }),
         supabase
           .from("companies")
@@ -282,20 +286,36 @@ function AdminDashboard({ profile }) {
           .select("id,company_id,name")
           .eq("status", "active")
           .order("name", { ascending: true }),
+        supabase
+          .from("employment_types")
+          .select("code,label,description,sort_order")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true })
+          .order("label", { ascending: true }),
+        supabase
+          .from("work_arrangements")
+          .select("code,label,description,sort_order")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true })
+          .order("label", { ascending: true }),
       ]);
 
       if (!current) return;
-      if (error || companyError || departmentError) {
+      if (error || companyError || departmentError || employmentTypeError || workArrangementError) {
         setRows(existing => ({ ...existing, jobs: [] }));
         setJobCompanies([]);
         setJobDepartments([]);
-        setJobLoadError(error?.message || companyError?.message || departmentError?.message || "Could not load job listings.");
+        setJobEmploymentTypes([]);
+        setJobWorkArrangements([]);
+        setJobLoadError(error?.message || companyError?.message || departmentError?.message || employmentTypeError?.message || workArrangementError?.message || "Could not load job listings and classification options.");
         setJobsLoading(false);
         return;
       }
 
       setJobCompanies(companies || []);
       setJobDepartments(departments || []);
+      setJobEmploymentTypes(employmentTypes || []);
+      setJobWorkArrangements(workArrangements || []);
       setRows(existing => ({
         ...existing,
         jobs: (data || []).map(job => ({
@@ -303,6 +323,8 @@ function AdminDashboard({ profile }) {
           title: job.title,
           department: job.department?.name || "—",
           company: job.company?.name || "—",
+          employmentType: job.employment_option?.label || job.employment_type,
+          workArrangement: job.work_arrangement?.label || job.workplace_type,
           applicants: job.applicant_count ?? 0,
           location: job.location,
           status: job.status,
@@ -518,6 +540,8 @@ function AdminDashboard({ profile }) {
       const description = (form.description || "").trim();
       const location = (form.location || "").trim();
       const openings = Number(form.openings || 1);
+      const employmentTypeIsActive = jobEmploymentTypes.some(option => option.code === form.employment_type);
+      const workArrangementIsActive = jobWorkArrangements.some(option => option.code === form.workplace_type);
       const salaryMin = form.salary_min === "" || form.salary_min == null ? null : Number(form.salary_min);
       const salaryMax = form.salary_max === "" || form.salary_max == null ? null : Number(form.salary_max);
       const hasSalary = salaryMin !== null || salaryMax !== null;
@@ -525,6 +549,10 @@ function AdminDashboard({ profile }) {
 
       if (title.length < 3 || title.length > 120 || description.length < 20 || description.length > 10000 || location.length < 2 || location.length > 160 || !form.company_id || !Number.isInteger(openings) || openings < 1 || openings > 1000) {
         setToast("Complete the required job details. The description must contain at least 20 characters.");
+        return;
+      }
+      if (!employmentTypeIsActive || !workArrangementIsActive) {
+        setToast("Select an active employment type and work arrangement.");
         return;
       }
       if ((salaryMin !== null && (!Number.isFinite(salaryMin) || salaryMin < 0)) || (salaryMax !== null && (!Number.isFinite(salaryMax) || salaryMax < 0)) || (salaryMin !== null && salaryMax !== null && salaryMax < salaryMin)) {
@@ -829,11 +857,13 @@ function AdminDashboard({ profile }) {
                     {jobDepartments.filter(department => department.company_id === form.company_id).map(department => <option key={department.id} value={department.id}>{department.name}</option>)}
                   </select></label>
                   <label>Job location<input required maxLength={160} value={form.location || ""} onChange={event => setForm(current => ({...current,location:event.target.value}))} placeholder="e.g. London, United Kingdom"/></label>
-                  <label>Employment type<select required value={form.employment_type || "full_time"} onChange={event => setForm(current => ({...current,employment_type:event.target.value}))}>
-                    <option value="full_time">Full-time</option><option value="part_time">Part-time</option><option value="contract">Contract</option><option value="temporary">Temporary</option><option value="internship">Internship</option>
+                  <label>Employment type<select required value={form.employment_type || ""} onChange={event => setForm(current => ({...current,employment_type:event.target.value}))}>
+                    <option value="" disabled>Select employment type</option>
+                    {jobEmploymentTypes.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
                   </select></label>
-                  <label>Work arrangement<select required value={form.workplace_type || "on_site"} onChange={event => setForm(current => ({...current,workplace_type:event.target.value}))}>
-                    <option value="on_site">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option>
+                  <label>Work arrangement<select required value={form.workplace_type || ""} onChange={event => setForm(current => ({...current,workplace_type:event.target.value}))}>
+                    <option value="" disabled>Select work arrangement</option>
+                    {jobWorkArrangements.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
                   </select></label>
                   <label>Number of openings<input required type="number" min="1" max="1000" step="1" value={form.openings || "1"} onChange={event => setForm(current => ({...current,openings:event.target.value}))}/></label>
                   <label>Application deadline<input type="date" value={form.application_deadline || ""} onChange={event => setForm(current => ({...current,application_deadline:event.target.value}))}/></label>
