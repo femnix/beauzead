@@ -784,13 +784,6 @@ function AdminDashboard({ profile }) {
     return list.slice((page - 1) * pageSize, page * pageSize);
   };
 
-  useEffect(() => {
-    if (active !== "master_data" && !pageConfig[active]) return;
-    const totalRows = active === "master_data" ? masterDataFilteredRows.length : filteredRows.length;
-    const maxPage = Math.max(1, Math.ceil(totalRows / pageSize));
-    if (requestedPage > maxPage) setPageInUrl(maxPage);
-  }, [active, requestedPage, filteredRows.length, masterDataFilteredRows.length, pageSize]);
-
   const confirmSignOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
