@@ -976,3 +976,94 @@
   .ca-master-tabs { margin-right:-13px; padding-right:13px; }
   .ca-master-data-fields .ca-master-checkbox { min-height:40px; }
 }
+
+
+/* Applicants and private CV review */
+.ca-applicant-modal { width:min(100%,760px); }
+.ca-applicant-contact-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:13px;
+  margin-bottom:18px;
+}
+.ca-applicant-contact-grid>div {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:6px;
+  padding:13px;
+  background:#fbfaf8;
+  border:1px solid #eeeae2;
+}
+.ca-applicant-contact-grid small {
+  color:#928b7d;
+  font-size:8px;
+  font-weight:700;
+  letter-spacing:1.2px;
+}
+.ca-applicant-contact-grid b,.ca-applicant-contact-grid a {
+  overflow-wrap:anywhere;
+  color:#38352e;
+  font-size:10px;
+  font-weight:600;
+}
+.ca-applicant-contact-grid a { color:#8b6b36; text-decoration:underline; text-underline-offset:3px; }
+.ca-applicant-cv {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding:15px;
+  margin:18px 0;
+  border:1px solid #e9e4da;
+}
+.ca-applicant-cv>div {
+  display:flex;
+  min-width:0;
+  align-items:center;
+  gap:11px;
+  color:#a68143;
+}
+.ca-applicant-cv>div>span {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:5px;
+}
+.ca-applicant-cv b { overflow-wrap:anywhere; color:#37342d; font-size:10px; }
+.ca-applicant-cv small { color:#8c867b; font-size:8px; }
+.ca-applicant-review-fields {
+  display:grid;
+  grid-template-columns:1fr;
+  gap:14px;
+}
+.ca-applicant-review-fields label {
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  color:#68645b;
+  font-size:9px;
+  font-weight:600;
+}
+.ca-applicant-review-fields select,.ca-applicant-review-fields textarea {
+  width:100%;
+  padding:10px 11px;
+  color:#25241f;
+  background:#fff;
+  border:1px solid #e7e3db;
+  outline:none;
+  font:inherit;
+  font-size:10px;
+}
+.ca-applicant-review-fields select { min-height:39px; }
+.ca-applicant-review-fields textarea { min-height:94px; resize:vertical; line-height:1.6; }
+.ca-applicant-review-fields select:focus,.ca-applicant-review-fields textarea:focus {
+  border-color:#bd9857;
+  box-shadow:0 0 0 3px rgba(198,161,91,.1);
+}
+.ca-applicant-review-fields textarea::placeholder { color:#aaa59b; }
+@media(max-width:560px) {
+  .ca-applicant-contact-grid { grid-template-columns:minmax(0,1fr); }
+  .ca-applicant-cv { align-items:stretch; flex-direction:column; }
+  .ca-applicant-cv .ca-button { justify-content:center; }
+}
