@@ -1067,3 +1067,133 @@
   .ca-applicant-cv { align-items:stretch; flex-direction:column; }
   .ca-applicant-cv .ca-button { justify-content:center; }
 }
+
+
+/* Admin URL pagination, job-specific applicant views and Resend delivery history */
+.ca-pagination {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:13px 16px;
+  border-top:1px solid #efede7;
+}
+.ca-pagination>div {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:5px;
+}
+.ca-pagination button {
+  display:inline-flex;
+  min-width:30px;
+  min-height:30px;
+  align-items:center;
+  justify-content:center;
+  padding:0 9px;
+  color:#716d64;
+  background:#fff;
+  border:1px solid #e8e4dc;
+  font-size:9px;
+  cursor:pointer;
+}
+.ca-pagination button:hover:not(:disabled),
+.ca-pagination button.active {
+  color:#73562d;
+  background:#f8f4eb;
+  border-color:#c9b486;
+}
+.ca-pagination button:disabled {
+  opacity:.42;
+  cursor:not-allowed;
+}
+.ca-pagination>span {
+  color:#918b80;
+  font-size:8px;
+  white-space:nowrap;
+}
+.ca-applicant-toolbar { flex-wrap:wrap; }
+.ca-applicant-job-filter {
+  min-width:190px;
+  max-width:260px;
+  background:#fff;
+  cursor:pointer;
+}
+.ca-applicant-count-link {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  min-height:27px;
+  padding:0 8px;
+  color:#80643a;
+  background:#fbfaf8;
+  border:1px solid #e9e4da;
+  font-size:8px;
+  cursor:pointer;
+}
+.ca-applicant-count-link:hover { background:#f7f2e8; border-color:#c9b486; }
+.ca-applicant-count-link b { color:#39352c; font-size:10px; }
+.ca-applicant-count-link span { font-weight:600; }
+.ca-applicant-email-panel {
+  margin:18px 0;
+  padding:16px;
+  background:#fbfaf8;
+  border:1px solid #eeeae2;
+}
+.ca-applicant-email-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+.ca-applicant-email-heading>div {
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+}
+.ca-applicant-email-heading>div>b { color:#38352e; font-size:11px; }
+.ca-applicant-email-panel>p {
+  margin:10px 0 0;
+  color:#777168;
+  font-size:9px;
+  line-height:1.7;
+  overflow-wrap:anywhere;
+}
+.ca-applicant-email-panel>.ca-master-edit { margin-top:12px; }
+.ca-applicant-email-history {
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  margin-top:15px;
+  padding-top:13px;
+  border-top:1px solid #e9e4da;
+}
+.ca-applicant-email-history>b {
+  margin-bottom:3px;
+  color:#7e776a;
+  font-size:8px;
+  letter-spacing:1.2px;
+  text-transform:uppercase;
+}
+.ca-applicant-email-history>div {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:7px 10px;
+}
+.ca-applicant-email-history>div>span {
+  color:#6e695f;
+  font-size:8px;
+}
+.ca-applicant-email-history>div>small {
+  grid-column:1/-1;
+  color:#9a594d;
+  font-size:8px;
+  overflow-wrap:anywhere;
+}
+@media(max-width:760px) {
+  .ca-pagination { flex-wrap:wrap; justify-content:center; }
+  .ca-pagination>span { width:100%; text-align:center; }
+  .ca-applicant-job-filter { max-width:none; flex:1 1 100%; }
+}
