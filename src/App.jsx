@@ -888,6 +888,9 @@ function AnimatedRoutes() {
   // Every route or query-string navigation starts at the top of the page.
   // This also covers browser back/forward navigation and careers pagination.
   useLayoutEffect(() => {
+    // Admin section and pagination state lives in the URL; keep the table position
+    // stable when its query string changes, including Previous/Next page actions.
+    if (location.pathname === "/admin/dashboard") return;
     // Use the broadly supported positional overload for older Safari releases.
     window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;
