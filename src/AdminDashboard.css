@@ -837,3 +837,28 @@
 @media(max-width:560px) {
   .ca-job-fields .ca-job-description { grid-column:1; }
 }
+
+
+/* Department creation form */
+.ca-department-fields textarea {
+  width:100%;
+  min-height:104px;
+  padding:10px 11px;
+  color:#25241f;
+  background:#fff;
+  border:1px solid #e7e3db;
+  outline:none;
+  font:inherit;
+  font-size:10px;
+  line-height:1.6;
+  resize:vertical;
+}
+.ca-department-fields textarea:focus {
+  border-color:#bd9857;
+  box-shadow:0 0 0 3px rgba(198,161,91,.1);
+}
+.ca-department-fields textarea::placeholder { color:#aaa59b; }
+.ca-department-fields .ca-department-description { grid-column:1/-1; }
+@media(max-width:560px) {
+  .ca-department-fields .ca-department-description { grid-column:1; }
+}
