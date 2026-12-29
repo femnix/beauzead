@@ -5,7 +5,7 @@ import {
   CircleHelp, ClipboardList, Clock3, Download, Filter, GitBranch,
   LayoutDashboard, LockKeyhole, LogOut, Menu, MoreHorizontal, Network,
   Plus, Search, Settings, ShieldCheck, UserCog, UserRound, Users, Wallet, X,
-  BarChart3, MapPin, FileText
+  BarChart3, MapPin, FileText, Database, Pencil
 } from "lucide-react";
 import { supabase } from "./supabase";
 import "./AdminDashboard.css";
@@ -35,13 +35,14 @@ const navGroups = [
     { id: "reports", label: "Reports", icon: BarChart3 },
     { id: "audit", label: "Audit log", icon: ClipboardList },
     { id: "settings", label: "Settings", icon: Settings },
+    { id: "master_data", label: "Master data", icon: Database },
   ]},
 ];
 
 const pageConfig = {
   users: { title: "User management", eyebrow: "PEOPLE", description: "Manage portal accounts, access status and company assignments.", action: "Add user", columns: [["name","Name"],["userId","User ID"],["role","Role"],["company","Company"],["status","Status"],["lastActive","Last active"]] },
-  employees: { title: "Employees", eyebrow: "PEOPLE", description: "Maintain employee records, reporting lines and employment details.", action: "Add employee", columns: [["name","Employee"],["employeeId","Employee ID"],["department","Department"],["company","Company"],["branch","Branch"],["status","Status"]] },
-  jobs: { title: "Job listings", eyebrow: "TALENT ACQUISITION", description: "Create vacancies and monitor applications across the group.", action: "Create job", columns: [["title","Position"],["department","Department"],["company","Company"],["employmentType","Employment type"],["workArrangement","Work arrangement"],["applicants","Applicants"],["location","Location"],["status","Status"]] },
+  employees: { title: "Employees", eyebrow: "PEOPLE", description: "Maintain employee records, reporting lines and employment details.", action: "Add employee", columns: [["name","Employee"],["employeeId","Employee ID"],["department","Department"],["employeeType","Employee type"],["workShift","Work shift"],["country","Country"],["company","Company"],["branch","Branch"],["status","Status"]] },
+  jobs: { title: "Job listings", eyebrow: "TALENT ACQUISITION", description: "Create vacancies and monitor applications across the group.", action: "Create job", columns: [["title","Position"],["jobCategory","Job category"],["department","Department"],["company","Company"],["employmentType","Employment type"],["workArrangement","Work arrangement"],["applicants","Applicants"],["location","Location"],["status","Status"]] },
   candidates: { title: "Candidates", eyebrow: "TALENT ACQUISITION", description: "Track applicants, candidate stages and recruitment progress.", action: "Add candidate", columns: [["name","Candidate"],["position","Applied for"],["source","Source"],["applied","Applied"],["stage","Stage"],["status","Status"]] },
   interviews: { title: "Interviews", eyebrow: "TALENT ACQUISITION", description: "Coordinate interview schedules, panels and candidate outcomes.", action: "Schedule interview", columns: [["candidate","Candidate"],["position","Position"],["interviewer","Interviewer"],["date","Date"],["time","Time"],["status","Status"]] },
   companies: { title: "Companies", eyebrow: "ORGANISATION", description: "Manage the legal entities and operating companies in the group.", action: "Add company", columns: [["name","Company"],["type","Entity type"],["industry","Industry"],["location","Head office"],["employees","Employees"],["status","Status"]] },
@@ -53,6 +54,7 @@ const pageConfig = {
   reports: { title: "Reports", eyebrow: "INSIGHTS", description: "Explore workforce, recruitment, attendance and payroll reporting.", action: "Export report", columns: [["name","Report"],["category","Category"],["frequency","Frequency"],["updated","Last updated"],["owner","Owner"],["status","Status"]] },
   audit: { title: "Audit log", eyebrow: "GOVERNANCE", description: "Review administrative activity and important account changes.", action: "Export log", columns: [["action","Activity"],["actor","Performed by"],["target","Record"],["date","Date"],["ip","IP address"],["status","Result"]] },
   settings: { title: "Settings", eyebrow: "ADMINISTRATION", description: "Configure organisation-wide preferences and administration defaults.", action: "Save settings", columns: [["setting","Setting"],["description","Description"],["value","Current value"],["updated","Last updated"],["status","Status"]] },
+  master_data: { title: "Master data", eyebrow: "ADMINISTRATION", description: "Manage the reference data used across employee, recruitment and organisation forms.", action: "Add record", columns: [] },
 };
 
 const modalFields = {
@@ -66,6 +68,125 @@ const modalFields = {
   roles:[["name","Role name"],["scope","Access scope"],["users","Assigned users"],["permissions","Permission summary"],["status","Status"]],
   attendance:[["employee","Employee"],["date","Date"],["checkIn","Check-in"],["checkOut","Check-out"],["leave","Leave balance"],["status","Status"]],
   payroll:[["employee","Employee"],["employeeId","Employee ID"],["period","Pay period"],["gross","Gross pay"],["net","Net pay"],["status","Status"]],
+};
+
+const masterDataCatalogs = {
+  countries: {
+    label: "Countries", table: "countries", key: "iso2", orderBy: "name",
+    select: "iso2,iso3,name,phone_code,currency_code,is_active,sort_order,currency:currencies!countries_currency_code_fkey(code,name,symbol)",
+    columns: [["name","Country"],["iso2","ISO-2"],["iso3","ISO-3"],["phone_code","Phone code"],["currencyDisplay","Currency"],["status","Status"]],
+    fields: [
+      {key:"iso2",label:"ISO alpha-2 code",type:"text",required:true,maxLength:2,uppercase:true},
+      {key:"iso3",label:"ISO alpha-3 code",type:"text",required:true,maxLength:3,uppercase:true},
+      {key:"name",label:"Country name",type:"text",required:true,maxLength:100},
+      {key:"phone_code",label:"Phone code",type:"text",placeholder:"e.g. +44"},
+      {key:"currency_code",label:"Default currency",type:"select",optionsKey:"currencies"},
+      {key:"sort_order",label:"Sort order",type:"number",defaultValue:100},
+      {key:"is_active",label:"Active",type:"checkbox",defaultValue:true},
+    ],
+  },
+  currencies: {
+    label: "Currencies", table: "currencies", key: "code", orderBy: "name",
+    columns: [["code","Code"],["name","Currency"],["symbol","Symbol"],["decimal_places","Decimals"],["status","Status"]],
+    fields: [
+      {key:"code",label:"ISO currency code",type:"text",required:true,maxLength:3,uppercase:true},
+      {key:"name",label:"Currency name",type:"text",required:true,maxLength:100},
+      {key:"symbol",label:"Currency symbol",type:"text",required:true,maxLength:12},
+      {key:"decimal_places",label:"Decimal places",type:"number",defaultValue:2},
+      {key:"sort_order",label:"Sort order",type:"number",defaultValue:100},
+      {key:"is_active",label:"Active",type:"checkbox",defaultValue:true},
+    ],
+  },
+  job_categories: {
+    label: "Job categories", table: "job_categories", key: "code", orderBy: "sort_order",
+    columns: [["name","Category"],["code","Code"],["description","Description"],["status","Status"]],
+    fields: [
+      {key:"code",label:"Category code",type:"text",required:true,maxLength:50},
+      {key:"name",label:"Category name",type:"text",required:true,maxLength:100},
+      {key:"description",label:"Description",type:"textarea",maxLength:1000},
+      {key:"sort_order",label:"Sort order",type:"number",defaultValue:100},
+      {key:"is_active",label:"Active",type:"checkbox",defaultValue:true},
+    ],
+  },
+  employee_types: {
+    label: "Employee types", table: "employee_types", key: "code", orderBy: "sort_order",
+    columns: [["name","Employee type"],["code","Code"],["description","Description"],["status","Status"]],
+    fields: [
+      {key:"code",label:"Type code",type:"text",required:true,maxLength:50},
+      {key:"name",label:"Employee type",type:"text",required:true,maxLength:100},
+      {key:"description",label:"Description",type:"textarea",maxLength:1000},
+      {key:"sort_order",label:"Sort order",type:"number",defaultValue:100},
+      {key:"is_active",label:"Active",type:"checkbox",defaultValue:true},
+    ],
+  },
+  work_shifts: {
+    label: "Work shifts", table: "work_shifts", key: "code", orderBy: "sort_order",
+    columns: [["name","Shift"],["code","Code"],["start_time","Start"],["end_time","End"],["status","Status"]],
+    fields: [
+      {key:"code",label:"Shift code",type:"text",required:true,maxLength:50},
+      {key:"name",label:"Shift name",type:"text",required:true,maxLength:100},
+      {key:"start_time",label:"Start time",type:"time"},
+      {key:"end_time",label:"End time",type:"time"},
+      {key:"description",label:"Description",type:"textarea",maxLength:1000},
+      {key:"sort_order",label:"Sort order",type:"number",defaultValue:100},
+      {key:"is_active",label:"Active",type:"checkbox",defaultValue:true},
+    ],
+  },
+  leave_types: {
+    label: "Leave types", table: "leave_types", key: "code", orderBy: "sort_order",
+    columns: [["name","Leave type"],["code","Code"],["description","Description"],["status","Status"]],
+    fields: [
+      {key:"code",label:"Leave code",type:"text",required:true,maxLength:50},
+      {key:"name",label:"Leave type",type:"text",required:true,maxLength:100},
+      {key:"description",label:"Description",type:"textarea",maxLength:1000},
+      {key:"sort_order",label:"Sort order",type:"number",defaultValue:100},
+      {key:"is_active",label:"Active",type:"checkbox",defaultValue:true},
+    ],
+  },
+  education_levels: {
+    label: "Education levels", table: "education_levels", key: "code", orderBy: "sort_order",
+    columns: [["name","Education level"],["code","Code"],["description","Description"],["status","Status"]],
+    fields: [
+      {key:"code",label:"Education code",type:"text",required:true,maxLength:50},
+      {key:"name",label:"Education level",type:"text",required:true,maxLength:100},
+      {key:"description",label:"Description",type:"textarea",maxLength:1000},
+      {key:"sort_order",label:"Sort order",type:"number",defaultValue:100},
+      {key:"is_active",label:"Active",type:"checkbox",defaultValue:true},
+    ],
+  },
+  marital_statuses: {
+    label: "Marital statuses", table: "marital_statuses", key: "code", orderBy: "sort_order",
+    columns: [["name","Marital status"],["code","Code"],["description","Description"],["status","Status"]],
+    fields: [
+      {key:"code",label:"Status code",type:"text",required:true,maxLength:50},
+      {key:"name",label:"Marital status",type:"text",required:true,maxLength:100},
+      {key:"description",label:"Description",type:"textarea",maxLength:1000},
+      {key:"sort_order",label:"Sort order",type:"number",defaultValue:100},
+      {key:"is_active",label:"Active",type:"checkbox",defaultValue:true},
+    ],
+  },
+  employment_types: {
+    label: "Employment types", table: "employment_types", key: "code", orderBy: "sort_order",
+    columns: [["label","Employment type"],["code","Code"],["description","Description"],["status","Status"]],
+    fields: [
+      {key:"code",label:"Employment code",type:"text",required:true,maxLength:40},
+      {key:"label",label:"Employment type",type:"text",required:true,maxLength:80},
+      {key:"description",label:"Description",type:"textarea",maxLength:1000},
+      {key:"sort_order",label:"Sort order",type:"number",defaultValue:100},
+      {key:"is_active",label:"Active",type:"checkbox",defaultValue:true},
+    ],
+  },
+  work_arrangements: {
+    label: "Work arrangements", table: "work_arrangements", key: "code", orderBy: "sort_order",
+    columns: [["label","Work arrangement"],["code","Code"],["description","Description"],["status","Status"]],
+    fields: [
+      {key:"code",label:"Arrangement code",type:"text",required:true,maxLength:40},
+      {key:"label",label:"Work arrangement",type:"text",required:true,maxLength:80},
+      {key:"description",label:"Description",type:"textarea",maxLength:1000},
+      {key:"sort_order",label:"Sort order",type:"number",defaultValue:100},
+      {key:"is_active",label:"Active",type:"checkbox",defaultValue:true},
+    ],
+  },
 };
 
 function getInitials(name = "Admin") {
@@ -105,6 +226,8 @@ function AdminDashboard({ profile }) {
   const [jobDepartments, setJobDepartments] = useState([]);
   const [jobEmploymentTypes, setJobEmploymentTypes] = useState([]);
   const [jobWorkArrangements, setJobWorkArrangements] = useState([]);
+  const [jobCategories, setJobCategories] = useState([]);
+  const [jobCurrencies, setJobCurrencies] = useState([]);
   const [jobRefresh, setJobRefresh] = useState(0);
   const [jobSaving, setJobSaving] = useState(false);
   const [departmentsLoading, setDepartmentsLoading] = useState(false);
@@ -113,6 +236,19 @@ function AdminDashboard({ profile }) {
   const [departmentHeads, setDepartmentHeads] = useState([]);
   const [departmentRefresh, setDepartmentRefresh] = useState(0);
   const [departmentSaving, setDepartmentSaving] = useState(false);
+  const [employeeCountries, setEmployeeCountries] = useState([]);
+  const [employeeTypes, setEmployeeTypes] = useState([]);
+  const [employeeShifts, setEmployeeShifts] = useState([]);
+  const [employeeEducationLevels, setEmployeeEducationLevels] = useState([]);
+  const [employeeMaritalStatuses, setEmployeeMaritalStatuses] = useState([]);
+  const [masterDataKey, setMasterDataKey] = useState("countries");
+  const [masterDataRows, setMasterDataRows] = useState([]);
+  const [masterDataCurrencies, setMasterDataCurrencies] = useState([]);
+  const [masterDataLoading, setMasterDataLoading] = useState(false);
+  const [masterDataError, setMasterDataError] = useState("");
+  const [masterDataRefresh, setMasterDataRefresh] = useState(0);
+  const [masterDataSaving, setMasterDataSaving] = useState(false);
+  const [masterDataEditingKey, setMasterDataEditingKey] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [form, setForm] = useState({});
