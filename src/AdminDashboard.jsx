@@ -449,7 +449,7 @@ function AdminDashboard({ profile }) {
         : id === "employees"
           ? { company_id: profile?.company_id || "", status: "active" }
           : id === "jobs"
-            ? { company_id: profile?.company_id || "", status: "draft", openings: "1", employment_type: "full_time", workplace_type: "on_site" }
+            ? { company_id: profile?.company_id || "", status: "draft", openings: "1", employment_type: jobEmploymentTypes[0]?.code || "", workplace_type: jobWorkArrangements[0]?.code || "" }
             : id === "departments"
               ? { company_id: profile?.company_id || "", status: "active" }
               : {}
