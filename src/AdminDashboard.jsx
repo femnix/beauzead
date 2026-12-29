@@ -814,6 +814,11 @@ function AdminDashboard({ profile }) {
             company_id: form.company_id,
             branch_id: form.branch_id || null,
             department_id: form.department_id || null,
+            country_iso2: form.country_iso2 || null,
+            employee_type_code: form.employee_type_code || null,
+            work_shift_code: form.work_shift_code || null,
+            education_level_code: form.education_level_code || null,
+            marital_status_code: form.marital_status_code || null,
             status: form.status || "active",
           })
           .select("employee_code")
@@ -841,6 +846,8 @@ function AdminDashboard({ profile }) {
       const openings = Number(form.openings || 1);
       const employmentTypeIsActive = jobEmploymentTypes.some(option => option.code === form.employment_type);
       const workArrangementIsActive = jobWorkArrangements.some(option => option.code === form.workplace_type);
+      const jobCategoryIsActive = !form.job_category_code || jobCategories.some(option => option.code === form.job_category_code);
+      const currencyIsActive = !((form.salary_min !== "" && form.salary_min != null) || (form.salary_max !== "" && form.salary_max != null)) || jobCurrencies.some(option => option.code === (form.currency_code || "").toUpperCase());
       const salaryMin = form.salary_min === "" || form.salary_min == null ? null : Number(form.salary_min);
       const salaryMax = form.salary_max === "" || form.salary_max == null ? null : Number(form.salary_max);
       const hasSalary = salaryMin !== null || salaryMax !== null;
@@ -850,16 +857,16 @@ function AdminDashboard({ profile }) {
         setToast("Complete the required job details. The description must contain at least 20 characters.");
         return;
       }
-      if (!employmentTypeIsActive || !workArrangementIsActive) {
-        setToast("Select an active employment type and work arrangement.");
+      if (!employmentTypeIsActive || !workArrangementIsActive || !jobCategoryIsActive) {
+        setToast("Select active employment type, work arrangement and job category options.");
         return;
       }
       if ((salaryMin !== null && (!Number.isFinite(salaryMin) || salaryMin < 0)) || (salaryMax !== null && (!Number.isFinite(salaryMax) || salaryMax < 0)) || (salaryMin !== null && salaryMax !== null && salaryMax < salaryMin)) {
         setToast("Enter a valid salary range.");
         return;
       }
-      if (hasSalary && !/^[A-Z]{3}$/.test(currencyCode || "")) {
-        setToast("Choose a valid three-letter salary currency code.");
+      if (hasSalary && (!/^[A-Z]{3}$/.test(currencyCode || "") || !currencyIsActive)) {
+        setToast("Choose an active currency from the currency list.");
         return;
       }
 
@@ -873,6 +880,7 @@ function AdminDashboard({ profile }) {
             requirements: (form.requirements || "").trim() || null,
             company_id: form.company_id,
             department_id: form.department_id || null,
+            job_category_code: form.job_category_code || null,
             location,
             employment_type: form.employment_type || "full_time",
             workplace_type: form.workplace_type || "on_site",
