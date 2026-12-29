@@ -256,7 +256,8 @@ function AdminDashboard({ profile }) {
   const [employeeShifts, setEmployeeShifts] = useState([]);
   const [employeeEducationLevels, setEmployeeEducationLevels] = useState([]);
   const [employeeMaritalStatuses, setEmployeeMaritalStatuses] = useState([]);
-  const [masterDataKey, setMasterDataKey] = useState("countries");
+  const requestedMasterDataKey = searchParams.get("master") || "countries";
+  const masterDataKey = Object.prototype.hasOwnProperty.call(masterDataCatalogs, requestedMasterDataKey) ? requestedMasterDataKey : "countries";
   const [masterDataRows, setMasterDataRows] = useState([]);
   const [masterDataCurrencies, setMasterDataCurrencies] = useState([]);
   const [masterDataLoading, setMasterDataLoading] = useState(false);
@@ -743,6 +744,8 @@ function AdminDashboard({ profile }) {
     params.delete("page");
     if (id === "applicants" && options.jobId) params.set("job", options.jobId);
     else if (id !== "applicants") params.delete("job");
+    if (id === "master_data" && !params.has("master")) params.set("master", "countries");
+    else if (id !== "master_data") params.delete("master");
     setSearchParams(params);
     setSearch("");
     setSidebarOpen(false);
@@ -1402,7 +1405,7 @@ function AdminDashboard({ profile }) {
                   </div>
                   <div className="ca-master-tabs">
                     {Object.entries(masterDataCatalogs).map(([key,config]) => (
-                      <button type="button" key={key} className={masterDataKey === key ? "active" : ""} onClick={() => {setMasterDataKey(key);setSearch("");setPageInUrl(1);}}>{config.label}</button>
+                      <button type="button" key={key} className={masterDataKey === key ? "active" : ""} onClick={() => {const params=new URLSearchParams(searchParams);params.set("master",key);params.delete("page");setSearchParams(params);setSearch("");}}>{config.label}</button>
                     ))}
                     <button type="button" onClick={() => choosePage("departments")}>Departments</button>
                   </div>
