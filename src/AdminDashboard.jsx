@@ -18,7 +18,7 @@ const navGroups = [
   ]},
   { label: "Talent acquisition", items: [
     { id: "jobs", label: "Job listings", icon: BriefcaseBusiness },
-    { id: "candidates", label: "Candidates", icon: UserCog },
+    { id: "applicants", label: "Applicants", icon: UserCog },
     { id: "interviews", label: "Interviews", icon: CalendarCheck },
   ]},
   { label: "Organisation", items: [
@@ -43,7 +43,7 @@ const pageConfig = {
   users: { title: "User management", eyebrow: "PEOPLE", description: "Manage portal accounts, access status and company assignments.", action: "Add user", columns: [["name","Name"],["userId","User ID"],["role","Role"],["company","Company"],["status","Status"],["lastActive","Last active"]] },
   employees: { title: "Employees", eyebrow: "PEOPLE", description: "Maintain employee records, reporting lines and employment details.", action: "Add employee", columns: [["name","Employee"],["employeeId","Employee ID"],["department","Department"],["employeeType","Employee type"],["workShift","Work shift"],["country","Country"],["educationLevel","Education"],["maritalStatus","Marital status"],["company","Company"],["branch","Branch"],["status","Status"]] },
   jobs: { title: "Job listings", eyebrow: "TALENT ACQUISITION", description: "Create vacancies and monitor applications across the group.", action: "Create job", columns: [["title","Position"],["jobCategory","Job category"],["department","Department"],["company","Company"],["employmentType","Employment type"],["workArrangement","Work arrangement"],["applicants","Applicants"],["location","Location"],["status","Status"]] },
-  candidates: { title: "Candidates", eyebrow: "TALENT ACQUISITION", description: "Track applicants, candidate stages and recruitment progress.", action: "Add candidate", columns: [["name","Candidate"],["position","Applied for"],["source","Source"],["applied","Applied"],["stage","Stage"],["status","Status"]] },
+  applicants: { title: "Applicants", eyebrow: "TALENT ACQUISITION", description: "Review public job applications, applicant details and uploaded CVs.", action: "Export applicants", columns: [["name","Applicant"],["position","Applied for"],["email","Email"],["phone","Contact number"],["applied","Applied"],["status","Status"]] },
   interviews: { title: "Interviews", eyebrow: "TALENT ACQUISITION", description: "Coordinate interview schedules, panels and candidate outcomes.", action: "Schedule interview", columns: [["candidate","Candidate"],["position","Position"],["interviewer","Interviewer"],["date","Date"],["time","Time"],["status","Status"]] },
   companies: { title: "Companies", eyebrow: "ORGANISATION", description: "Manage the legal entities and operating companies in the group.", action: "Add company", columns: [["name","Company"],["type","Entity type"],["industry","Industry"],["location","Head office"],["employees","Employees"],["status","Status"]] },
   departments: { title: "Departments", eyebrow: "ORGANISATION", description: "Organise teams, department heads and company ownership.", action: "Add department", columns: [["name","Department"],["company","Company"],["head","Department head"],["members","Team size"],["status","Status"]] },
@@ -197,7 +197,7 @@ function StatusTag({ value }) {
   const status = String(value || "").trim();
   const tone = /^(active|open|paid|success|present|available|ready|scheduled|enabled)$/i.test(status)
     ? "positive"
-    : /^(pending|review|shortlisted|onboarding|draft|awaiting|leave)$/i.test(status)
+    : /^(pending|review|reviewing|submitted|shortlisted|onboarding|draft|awaiting|leave)$/i.test(status)
       ? "warning"
       : "neutral";
   return <span className={"ca-status " + tone}><i />{value || "—"}</span>;
@@ -232,6 +232,13 @@ function AdminDashboard({ profile }) {
   const [jobCurrencies, setJobCurrencies] = useState([]);
   const [jobRefresh, setJobRefresh] = useState(0);
   const [jobSaving, setJobSaving] = useState(false);
+  const [applicantsLoading, setApplicantsLoading] = useState(false);
+  const [applicantsLoadError, setApplicantsLoadError] = useState("");
+  const [applicantsRefresh, setApplicantsRefresh] = useState(0);
+  const [selectedApplicant, setSelectedApplicant] = useState(null);
+  const [applicantSaving, setApplicantSaving] = useState(false);
+  const [applicantCvLoading, setApplicantCvLoading] = useState(false);
+
   const [departmentsLoading, setDepartmentsLoading] = useState(false);
   const [departmentLoadError, setDepartmentLoadError] = useState("");
   const [departmentCompanies, setDepartmentCompanies] = useState([]);
@@ -524,6 +531,52 @@ function AdminDashboard({ profile }) {
 
     return () => { current = false; };
   }, [active, jobRefresh]);
+
+  useEffect(() => {
+    if (active !== "applicants") return undefined;
+    let current = true;
+    setApplicantsLoading(true);
+    setApplicantsLoadError("");
+
+    const loadApplicants = async () => {
+      const { data, error } = await supabase
+        .from("job_applications")
+        .select("id,job_id,full_name,email,phone,cv_path,cv_file_name,cv_content_type,cv_size_bytes,status,internal_notes,created_at,reviewed_at,job:jobs!job_applications_job_id_fkey(title,company_id,company:companies(name))")
+        .order("created_at", { ascending: false });
+
+      if (!current) return;
+      if (error) {
+        console.error("Unable to load applicants:", error);
+        setRows(existing => ({ ...existing, applicants: [] }));
+        setApplicantsLoadError(error.message || "Could not load submitted applications.");
+        setApplicantsLoading(false);
+        return;
+      }
+
+      setRows(existing => ({
+        ...existing,
+        applicants: (data || []).map(application => ({
+          id: application.id,
+          name: application.full_name,
+          position: application.job?.title || "—",
+          email: application.email,
+          phone: application.phone,
+          company: application.job?.company?.name || "—",
+          applied: new Date(application.created_at).toLocaleString(),
+          status: application.status,
+        })),
+      }));
+      setApplicantsLoading(false);
+    };
+
+    loadApplicants().catch(error => {
+      if (!current) return;
+      setApplicantsLoadError(error?.message || "Could not load submitted applications.");
+      setApplicantsLoading(false);
+    });
+
+    return () => { current = false; };
+  }, [active, applicantsRefresh]);
 
   useEffect(() => {
     if (active !== "departments") return undefined;
@@ -973,6 +1026,72 @@ function AdminDashboard({ profile }) {
     window.setTimeout(() => setToast(""), 3500);
   };
 
+  const openApplicant = async applicantId => {
+    setApplicantsLoading(true);
+    setApplicantsLoadError("");
+    const { data, error } = await supabase
+      .from("job_applications")
+      .select("id,job_id,full_name,email,phone,cv_path,cv_file_name,cv_content_type,cv_size_bytes,status,internal_notes,created_at,reviewed_at,job:jobs!job_applications_job_id_fkey(title,company_id,company:companies(name),department:departments(name))")
+      .eq("id", applicantId)
+      .maybeSingle();
+    setApplicantsLoading(false);
+
+    if (error || !data) {
+      setToast(error?.message || "Could not load applicant details.");
+      return;
+    }
+    setSelectedApplicant(data);
+  };
+
+  const downloadApplicantCv = async () => {
+    if (!selectedApplicant?.cv_path) return;
+    setApplicantCvLoading(true);
+    try {
+      const { data, error } = await supabase
+        .storage
+        .from("job-application-cvs")
+        .createSignedUrl(selectedApplicant.cv_path, 60, { download: selectedApplicant.cv_file_name || true });
+      if (error) throw error;
+      const link = document.createElement("a");
+      link.href = data.signedUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.download = selectedApplicant.cv_file_name || "applicant-cv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (error) {
+      setToast(error?.message || "Could not create a secure CV download link.");
+    } finally {
+      setApplicantCvLoading(false);
+    }
+  };
+
+  const saveApplicantReview = async () => {
+    if (!selectedApplicant?.id) return;
+    setApplicantSaving(true);
+    try {
+      const { data, error } = await supabase
+        .from("job_applications")
+        .update({
+          status: selectedApplicant.status,
+          internal_notes: selectedApplicant.internal_notes?.trim() || null,
+        })
+        .eq("id", selectedApplicant.id)
+        .select("id,status,internal_notes,reviewed_at")
+        .single();
+      if (error) throw error;
+      setSelectedApplicant(current => ({ ...current, ...data }));
+      setApplicantsRefresh(value => value + 1);
+      setToast("Applicant review saved.");
+      window.setTimeout(() => setToast(""), 4000);
+    } catch (error) {
+      setToast(error?.message || "Could not save applicant review.");
+    } finally {
+      setApplicantSaving(false);
+    }
+  };
+
   const exportRows = () => {
     const columns = currentConfig?.columns || [];
     const data = [columns.map(([, label]) => label), ...filteredRows.map(row => columns.map(([key]) => row[key] ?? ""))];
@@ -1087,7 +1206,48 @@ function AdminDashboard({ profile }) {
           ) : (
             <>
 
-              {active === "master_data" ? (
+              {active === "applicants" ? (
+                <section className="ca-table-card">
+                  <div className="ca-table-toolbar">
+                    <div className="ca-table-context">
+                      <b>Submitted applications</b>
+                      <span>{filteredRows.length} applicants</span>
+                    </div>
+                    <div className="ca-table-tools">
+                      <button type="button" className="ca-filter-button" onClick={exportRows}><Download size={15}/> Export</button>
+                      <label className="ca-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search applicants, jobs or email"/></label>
+                      <button type="button" className="ca-filter-button" onClick={() => setSearch("")}><Filter size={15}/> Clear</button>
+                    </div>
+                  </div>
+                  <div className="ca-table-wrap">
+                    <table>
+                      <thead><tr><th>Applicant</th><th>Position</th><th>Email</th><th>Contact number</th><th>Applied</th><th>Status</th><th>Review</th></tr></thead>
+                      <tbody>
+                        {filteredRows.map(row => (
+                          <tr key={row.id}>
+                            <td><b className="ca-cell-title">{row.name}</b></td>
+                            <td>{row.position}</td>
+                            <td>{row.email}</td>
+                            <td>{row.phone}</td>
+                            <td>{row.applied}</td>
+                            <td><StatusTag value={row.status}/></td>
+                            <td><button type="button" className="ca-master-edit" onClick={() => openApplicant(row.id)}><Eye size={13}/> View</button></td>
+                          </tr>
+                        ))}
+                        {!filteredRows.length && (
+                          <tr><td className="ca-empty" colSpan={7}>
+                            {applicantsLoading ? "Loading applicants..." : applicantsLoadError || "No applications have been submitted yet."}
+                          </td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="ca-table-footer">
+                    <span>Showing {filteredRows.length} applications</span>
+                    <span>CV files are private and require authorised access.</span>
+                  </div>
+                </section>
+              ) : active === "master_data" ? (
                 <section className="ca-master-data">
                   <div className="ca-master-intro">
                     <div>
@@ -1332,6 +1492,52 @@ function AdminDashboard({ profile }) {
                 </button>
               </div>
             </form>
+          </section>
+        </div>
+      )}
+      {selectedApplicant && (
+        <div className="ca-modal-backdrop" onMouseDown={() => setSelectedApplicant(null)}>
+          <section className="ca-modal ca-applicant-modal" role="dialog" aria-modal="true" aria-labelledby="ca-applicant-title" onMouseDown={event => event.stopPropagation()}>
+            <div className="ca-modal-heading">
+              <div>
+                <span className="ca-eyebrow">APPLICATION REVIEW</span>
+                <h2 id="ca-applicant-title">{selectedApplicant.full_name}</h2>
+                <p>{selectedApplicant.job?.title || "Vacancy"} · {selectedApplicant.job?.company?.name || "BEAUZEAD"}</p>
+              </div>
+              <button type="button" onClick={() => setSelectedApplicant(null)} aria-label="Close applicant details"><X size={19}/></button>
+            </div>
+            <div className="ca-applicant-contact-grid">
+              <div><small>EMAIL ADDRESS</small><a href={"mailto:" + selectedApplicant.email}>{selectedApplicant.email}</a></div>
+              <div><small>CONTACT NUMBER</small><a href={"tel:" + selectedApplicant.phone}>{selectedApplicant.phone}</a></div>
+              <div><small>APPLICATION DATE</small><b>{new Date(selectedApplicant.created_at).toLocaleString()}</b></div>
+              <div><small>DEPARTMENT</small><b>{selectedApplicant.job?.department?.name || "—"}</b></div>
+            </div>
+            <div className="ca-applicant-cv">
+              <div><FileText size={19}/><span><b>{selectedApplicant.cv_file_name}</b><small>{(Number(selectedApplicant.cv_size_bytes || 0) / (1024 * 1024)).toFixed(2)} MB · Private CV file</small></span></div>
+              <button type="button" className="ca-button secondary" onClick={downloadApplicantCv} disabled={applicantCvLoading}>
+                <Download size={15}/>{applicantCvLoading ? "Preparing..." : "Download CV"}
+              </button>
+            </div>
+            <div className="ca-applicant-review-fields">
+              <label>Application status
+                <select value={selectedApplicant.status} onChange={event => setSelectedApplicant(current => ({...current,status:event.target.value}))}>
+                  <option value="submitted">Submitted</option>
+                  <option value="reviewing">Reviewing</option>
+                  <option value="shortlisted">Shortlisted</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="hired">Hired</option>
+                </select>
+              </label>
+              <label>Internal notes
+                <textarea rows="4" maxLength={5000} value={selectedApplicant.internal_notes || ""} onChange={event => setSelectedApplicant(current => ({...current,internal_notes:event.target.value}))} placeholder="Add notes for the recruitment team. These are not visible to the applicant."/>
+              </label>
+            </div>
+            <div className="ca-modal-actions">
+              <button type="button" className="ca-button secondary" onClick={() => setSelectedApplicant(null)}>Close</button>
+              <button type="button" className="ca-button primary" onClick={saveApplicantReview} disabled={applicantSaving}>
+                <Check size={15}/>{applicantSaving ? "Saving..." : "Save review"}
+              </button>
+            </div>
           </section>
         </div>
       )}
