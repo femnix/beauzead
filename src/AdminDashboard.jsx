@@ -212,6 +212,7 @@ function AdminDashboard({ profile }) {
   const [branchesLoading, setBranchesLoading] = useState(false);
   const [branchLoadError, setBranchLoadError] = useState("");
   const [branchCompanies, setBranchCompanies] = useState([]);
+  const [branchCountries, setBranchCountries] = useState([]);
   const [branchRefresh, setBranchRefresh] = useState(0);
   const [branchSaving, setBranchSaving] = useState(false);
   const [employeesLoading, setEmployeesLoading] = useState(false);
@@ -274,7 +275,11 @@ function AdminDashboard({ profile }) {
     setBranchLoadError("");
 
     const loadBranches = async () => {
-      const [{ data, error }, { data: companies, error: companyError }] = await Promise.all([
+      const [
+        { data, error },
+        { data: companies, error: companyError },
+        { data: countries, error: countryError },
+      ] = await Promise.all([
         supabase
           .from("branches")
           .select("id,branch_code,country_code,name,city,country,address,status,is_head_office,company:companies(name),assigned_profiles:user_profiles!user_profiles_branch_id_fkey(full_name,role_code)")
@@ -285,18 +290,25 @@ function AdminDashboard({ profile }) {
           .select("id,name")
           .eq("status", "active")
           .order("name", { ascending: true }),
+        supabase
+          .from("countries")
+          .select("iso2,name,phone_code")
+          .eq("is_active", true)
+          .order("name", { ascending: true }),
       ]);
 
       if (!current) return;
-      if (error || companyError) {
+      if (error || companyError || countryError) {
         setRows(existing => ({ ...existing, branches: [] }));
         setBranchCompanies([]);
-        setBranchLoadError("Could not load branch or company records from Supabase.");
+        setBranchCountries([]);
+        setBranchLoadError(error?.message || companyError?.message || countryError?.message || "Could not load branch, company or country records from Supabase.");
         setBranchesLoading(false);
         return;
       }
 
       setBranchCompanies(companies || []);
+      setBranchCountries(countries || []);
       const branchRows = (data || []).map(branch => ({
         id: branch.id,
         branchCode: branch.branch_code,
@@ -765,8 +777,8 @@ function AdminDashboard({ profile }) {
 
     if (active === "branches") {
       const countryCode = (form.country_code || "").trim().toUpperCase();
-      if (!form.company_id || !form.name?.trim() || !form.country?.trim() || !/^[A-Z]{2}$/.test(countryCode)) {
-        setToast("Enter a branch name, company, country and a valid two-letter country code.");
+      if (!form.company_id || !form.name?.trim() || !form.country_iso2 || !form.country?.trim() || !/^[A-Z]{2}$/.test(countryCode)) {
+        setToast("Enter a branch name, company, select a country and confirm its two-letter Branch ID code.");
         return;
       }
 
@@ -778,6 +790,7 @@ function AdminDashboard({ profile }) {
             company_id: form.company_id,
             name: form.name.trim(),
             country: form.country.trim(),
+            country_iso2: form.country_iso2,
             country_code: countryCode,
             city: form.city?.trim() || null,
             address: form.address?.trim() || null,
@@ -1190,8 +1203,19 @@ function AdminDashboard({ profile }) {
                       {branchCompanies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
                     </select></label>
                     <label>Branch name<input required maxLength={100} value={form.name || ""} onChange={event => setForm(current => ({...current,name:event.target.value}))} placeholder="Enter branch name"/></label>
-                    <label>Country<input required maxLength={80} value={form.country || ""} onChange={event => setForm(current => ({...current,country:event.target.value}))} placeholder="Enter country"/></label>
-                    <label>Country short code<input required minLength={2} maxLength={2} pattern="[A-Za-z]{2}" value={form.country_code || ""} onChange={event => setForm(current => ({...current,country_code:event.target.value.toUpperCase()}))} placeholder="e.g. UK"/></label>
+                    <label>Country<select required value={form.country_iso2 || ""} onChange={event => {
+                      const selected = branchCountries.find(country => country.iso2 === event.target.value);
+                      setForm(current => ({
+                        ...current,
+                        country_iso2: selected?.iso2 || "",
+                        country: selected?.name || "",
+                        country_code: selected ? (selected.iso2 === "GB" ? "UK" : selected.iso2) : "",
+                      }));
+                    }}>
+                      <option value="" disabled>Select country</option>
+                      {branchCountries.map(country => <option key={country.iso2} value={country.iso2}>{country.name} ({country.iso2}) · {country.phone_code || "No calling code"}</option>)}
+                    </select></label>
+                    <label>Branch ID country code<input required minLength={2} maxLength={2} pattern="[A-Za-z]{2}" value={form.country_code || ""} onChange={event => setForm(current => ({...current,country_code:event.target.value.toUpperCase()}))} placeholder="e.g. UK"/></label>
                     <label>City<input maxLength={80} value={form.city || ""} onChange={event => setForm(current => ({...current,city:event.target.value}))} placeholder="Enter city"/></label>
                     <label className="ca-branch-address">Address<input maxLength={250} value={form.address || ""} onChange={event => setForm(current => ({...current,address:event.target.value}))} placeholder="Enter street address"/></label>
                   </div>
