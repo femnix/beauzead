@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Activity, ArrowUpRight, Banknote, Bell, BriefcaseBusiness, Building2,
   CalendarDays, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight,
@@ -204,7 +205,9 @@ function StatusTag({ value }) {
 }
 
 function AdminDashboard({ profile }) {
-  const [active, setActive] = useState("overview");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sectionFromUrl = searchParams.get("section") || "overview";
+  const active = Object.prototype.hasOwnProperty.call(pageConfig, sectionFromUrl) ? sectionFromUrl : "overview";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -235,6 +238,9 @@ function AdminDashboard({ profile }) {
   const [applicantsLoading, setApplicantsLoading] = useState(false);
   const [applicantsLoadError, setApplicantsLoadError] = useState("");
   const [applicantsRefresh, setApplicantsRefresh] = useState(0);
+  const [applicantJobs, setApplicantJobs] = useState([]);
+  const [applicantEmailRetrying, setApplicantEmailRetrying] = useState(false);
+  const selectedApplicantJobId = active === "applicants" ? (searchParams.get("job") || "") : "";
   const [selectedApplicant, setSelectedApplicant] = useState(null);
   const [applicantSaving, setApplicantSaving] = useState(false);
   const [applicantCvLoading, setApplicantCvLoading] = useState(false);
@@ -539,24 +545,36 @@ function AdminDashboard({ profile }) {
     setApplicantsLoadError("");
 
     const loadApplicants = async () => {
-      const { data, error } = await supabase
+      let applicationsQuery = supabase
         .from("job_applications")
-        .select("id,job_id,full_name,email,phone,cv_path,cv_file_name,cv_content_type,cv_size_bytes,status,internal_notes,created_at,reviewed_at,job:jobs!job_applications_job_id_fkey(title,company_id,company:companies(name))")
-        .order("created_at", { ascending: false });
+        .select("id,job_id,full_name,email,phone,cv_path,cv_file_name,cv_content_type,cv_size_bytes,status,internal_notes,created_at,reviewed_at,status_email_status,status_email_for,status_email_sent_at,status_email_last_error,job:jobs!job_applications_job_id_fkey(title,company_id,company:companies(name))");
+
+      if (selectedApplicantJobId) applicationsQuery = applicationsQuery.eq("job_id", selectedApplicantJobId);
+
+      const [
+        { data, error },
+        { data: jobOptions, error: jobOptionsError },
+      ] = await Promise.all([
+        applicationsQuery.order("created_at", { ascending: false }),
+        supabase.from("jobs").select("id,title,company:companies(name)").order("created_at", { ascending: false }),
+      ]);
 
       if (!current) return;
-      if (error) {
-        console.error("Unable to load applicants:", error);
+      if (error || jobOptionsError) {
+        console.error("Unable to load applicants:", error || jobOptionsError);
         setRows(existing => ({ ...existing, applicants: [] }));
-        setApplicantsLoadError(error.message || "Could not load submitted applications.");
+        setApplicantJobs([]);
+        setApplicantsLoadError(error?.message || jobOptionsError?.message || "Could not load submitted applications.");
         setApplicantsLoading(false);
         return;
       }
 
+      setApplicantJobs(jobOptions || []);
       setRows(existing => ({
         ...existing,
         applicants: (data || []).map(application => ({
           id: application.id,
+          jobId: application.job_id,
           name: application.full_name,
           position: application.job?.title || "—",
           email: application.email,
@@ -564,6 +582,8 @@ function AdminDashboard({ profile }) {
           company: application.job?.company?.name || "—",
           applied: new Date(application.created_at).toLocaleString(),
           status: application.status,
+          emailStatus: application.status_email_status || "not_sent",
+          emailError: application.status_email_last_error || "",
         })),
       }));
       setApplicantsLoading(false);
@@ -576,7 +596,7 @@ function AdminDashboard({ profile }) {
     });
 
     return () => { current = false; };
-  }, [active, applicantsRefresh]);
+  }, [active, applicantsRefresh, selectedApplicantJobId]);
 
   useEffect(() => {
     if (active !== "departments") return undefined;
@@ -716,12 +736,57 @@ function AdminDashboard({ profile }) {
     setModalOpen(true);
   };
 
-  const choosePage = id => {
-    setActive(id);
+  const choosePage = (id, options = {}) => {
+    const params = new URLSearchParams(searchParams);
+    if (id === "overview") params.delete("section");
+    else params.set("section", id);
+    params.delete("page");
+    if (id === "applicants" && options.jobId) params.set("job", options.jobId);
+    else if (id !== "applicants") params.delete("job");
+    setSearchParams(params);
     setSearch("");
     setSidebarOpen(false);
     setNotificationsOpen(false);
   };
+
+  const setPageInUrl = page => {
+    const params = new URLSearchParams(searchParams);
+    if (page <= 1) params.delete("page");
+    else params.set("page", String(page));
+    setSearchParams(params);
+  };
+
+  const pageSize = 10;
+  const requestedPage = Math.max(1, Number.parseInt(searchParams.get("page") || "1", 10) || 1);
+  const renderPagination = totalRows => {
+    const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+    const page = Math.min(requestedPage, totalPages);
+    if (totalPages <= 1) return null;
+    const visiblePages = Array.from({ length: totalPages }, (_, index) => index + 1);
+    return (
+      <nav className="ca-pagination" aria-label={currentConfig?.title + " pagination"}>
+        <button type="button" disabled={page <= 1} onClick={() => setPageInUrl(page - 1)}>Previous</button>
+        <div>{visiblePages.map(number => (
+          <button type="button" key={number} className={number === page ? "active" : ""} aria-current={number === page ? "page" : undefined} onClick={() => setPageInUrl(number)}>{number}</button>
+        ))}</div>
+        <button type="button" disabled={page >= totalPages} onClick={() => setPageInUrl(page + 1)}>Next</button>
+        <span>Page {page} of {totalPages}</span>
+      </nav>
+    );
+  };
+
+  const pageRows = list => {
+    const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+    const page = Math.min(requestedPage, totalPages);
+    return list.slice((page - 1) * pageSize, page * pageSize);
+  };
+
+  useEffect(() => {
+    if (active !== "master_data" && !pageConfig[active]) return;
+    const totalRows = active === "master_data" ? masterDataFilteredRows.length : filteredRows.length;
+    const maxPage = Math.max(1, Math.ceil(totalRows / pageSize));
+    if (requestedPage > maxPage) setPageInUrl(maxPage);
+  }, [active, requestedPage, filteredRows.length, masterDataFilteredRows.length, pageSize]);
 
   const confirmSignOut = async () => {
     const { error } = await supabase.auth.signOut();
@@ -734,7 +799,7 @@ function AdminDashboard({ profile }) {
   };
 
   const openCreate = (id = active) => {
-    setActive(id);
+    if (id !== active) choosePage(id);
     if (id === "master_data") {
       setMasterDataEditingKey(null);
       const config = masterDataCatalogs[masterDataKey];
@@ -1029,18 +1094,26 @@ function AdminDashboard({ profile }) {
   const openApplicant = async applicantId => {
     setApplicantsLoading(true);
     setApplicantsLoadError("");
-    const { data, error } = await supabase
-      .from("job_applications")
-      .select("id,job_id,full_name,email,phone,cv_path,cv_file_name,cv_content_type,cv_size_bytes,status,internal_notes,created_at,reviewed_at,job:jobs!job_applications_job_id_fkey(title,company_id,company:companies(name),department:departments(name))")
-      .eq("id", applicantId)
-      .maybeSingle();
+    const [{ data, error }, { data: emailLogs }] = await Promise.all([
+      supabase
+        .from("job_applications")
+        .select("id,job_id,full_name,email,phone,cv_path,cv_file_name,cv_content_type,cv_size_bytes,status,internal_notes,created_at,reviewed_at,status_email_status,status_email_for,status_email_sent_at,status_email_last_error,job:jobs!job_applications_job_id_fkey(title,company_id,company:companies(name),department:departments(name))")
+        .eq("id", applicantId)
+        .maybeSingle(),
+      supabase
+        .from("job_application_email_logs")
+        .select("id,recipient_email,status_value,result,provider_message_id,error_message,created_at,sent_at")
+        .eq("application_id", applicantId)
+        .order("created_at", { ascending: false })
+        .limit(10),
+    ]);
     setApplicantsLoading(false);
 
     if (error || !data) {
       setToast(error?.message || "Could not load applicant details.");
       return;
     }
-    setSelectedApplicant(data);
+    setSelectedApplicant({ ...data, emailLogs: emailLogs || [] });
   };
 
   const downloadApplicantCv = async () => {
@@ -1071,20 +1144,42 @@ function AdminDashboard({ profile }) {
     if (!selectedApplicant?.id) return;
     setApplicantSaving(true);
     try {
-      const { data, error } = await supabase
-        .from("job_applications")
-        .update({
+      const { data, error } = await supabase.functions.invoke("update-job-application-status", {
+        body: {
+          action: "update",
+          applicationId: selectedApplicant.id,
           status: selectedApplicant.status,
-          internal_notes: selectedApplicant.internal_notes?.trim() || null,
-        })
-        .eq("id", selectedApplicant.id)
-        .select("id,status,internal_notes,reviewed_at")
-        .single();
-      if (error) throw error;
-      setSelectedApplicant(current => ({ ...current, ...data }));
+          internalNotes: selectedApplicant.internal_notes?.trim() || "",
+        },
+      });
+
+      if (error) {
+        let message = error.message || "Could not save applicant review.";
+        try {
+          const payload = await error.context?.json?.();
+          if (payload?.error) message = payload.error;
+        } catch {}
+        throw new Error(message);
+      }
+      if (!data?.success) throw new Error(data?.error || "Could not save applicant review.");
+
+      const [{ data: refreshed }, { data: emailLogs }] = await Promise.all([
+        supabase.from("job_applications")
+          .select("id,status,internal_notes,status_email_status,status_email_for,status_email_sent_at,status_email_last_error,status_email_resend_id,reviewed_at")
+          .eq("id", selectedApplicant.id).single(),
+        supabase.from("job_application_email_logs")
+          .select("id,recipient_email,status_value,result,provider_message_id,error_message,created_at,sent_at")
+          .eq("application_id", selectedApplicant.id).order("created_at", { ascending: false }).limit(10),
+      ]);
+
+      if (refreshed) setSelectedApplicant(current => ({ ...current, ...refreshed, emailLogs: emailLogs || [] }));
       setApplicantsRefresh(value => value + 1);
-      setToast("Applicant review saved.");
-      window.setTimeout(() => setToast(""), 4000);
+      setToast(data.emailSent === true
+        ? "Applicant review saved and status update email sent."
+        : data.emailSent === false
+          ? "Applicant review saved, but the email could not be sent. You can retry it below."
+          : "Applicant review saved. No status change, so no email was sent.");
+      window.setTimeout(() => setToast(""), 5500);
     } catch (error) {
       setToast(error?.message || "Could not save applicant review.");
     } finally {
@@ -1092,9 +1187,45 @@ function AdminDashboard({ profile }) {
     }
   };
 
+  const retryApplicantStatusEmail = async () => {
+    if (!selectedApplicant?.id) return;
+    setApplicantEmailRetrying(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("update-job-application-status", {
+        body: { action: "resend", applicationId: selectedApplicant.id },
+      });
+      if (error) {
+        let message = error.message || "Could not resend the applicant email.";
+        try {
+          const payload = await error.context?.json?.();
+          if (payload?.error) message = payload.error;
+        } catch {}
+        throw new Error(message);
+      }
+      if (!data?.success) throw new Error(data?.error || "Could not resend the applicant email.");
+
+      const [{ data: refreshed }, { data: emailLogs }] = await Promise.all([
+        supabase.from("job_applications")
+          .select("status_email_status,status_email_for,status_email_sent_at,status_email_last_error,status_email_resend_id")
+          .eq("id", selectedApplicant.id).single(),
+        supabase.from("job_application_email_logs")
+          .select("id,recipient_email,status_value,result,provider_message_id,error_message,created_at,sent_at")
+          .eq("application_id", selectedApplicant.id).order("created_at", { ascending: false }).limit(10),
+      ]);
+      if (refreshed) setSelectedApplicant(current => ({ ...current, ...refreshed, emailLogs: emailLogs || [] }));
+      setToast(data.emailSent ? "Status update email sent successfully." : "Email could not be sent: " + (data.emailError || "Check Resend configuration."));
+    } catch (error) {
+      setToast(error?.message || "Could not resend the applicant email.");
+    } finally {
+      setApplicantEmailRetrying(false);
+    }
+  };
+
   const exportRows = () => {
     const columns = currentConfig?.columns || [];
-    const data = [columns.map(([, label]) => label), ...filteredRows.map(row => columns.map(([key]) => row[key] ?? ""))];
+    const exportSource = active === "master_data" ? masterDataFilteredRows : filteredRows;
+    const exportColumns = active === "applicants" ? [["name","Applicant"],["position","Position"],["email","Email"],["phone","Contact number"],["applied","Applied"],["status","Status"]] : columns;
+    const data = [exportColumns.map(([, label]) => label), ...exportSource.map(row => exportColumns.map(([key]) => row[key] ?? ""))];
     const csv = data.map(line => line.map(value => '"' + String(value).replace(/"/g, '""') + '"').join(",")).join("\n");
     const blob = new Blob([csv], { type:"text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
