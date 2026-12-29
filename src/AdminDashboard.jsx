@@ -723,6 +723,9 @@ function AdminDashboard({ profile }) {
         else if (field.type === "number") value = value === "" || value == null ? (field.defaultValue ?? null) : Number(value);
         else if (typeof value === "string") value = value.trim() || null;
         if (field.uppercase && typeof value === "string") value = value.toUpperCase();
+        if (field.key === config.key && config.key === "code" && typeof value === "string") {
+          value = value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+        }
         if (field.required && (value === null || value === undefined || value === "")) {
           setToast("Complete the required field: " + field.label + ".");
           return;
@@ -1186,7 +1189,7 @@ function AdminDashboard({ profile }) {
                             required={field.required}
                             maxLength={field.maxLength}
                             disabled={masterDataEditingKey !== null && field.key === masterDataCatalogs[masterDataKey].key}
-                            value={form[field.key] ?? ""}
+                            value={field.type === "time" ? String(form[field.key] ?? "").slice(0,5) : form[field.key] ?? ""}
                             onChange={event => setForm(current => ({...current,[field.key]:event.target.value}))}
                             placeholder={field.placeholder || ("Enter "+field.label.toLowerCase())}
                           />
