@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from "react";
-import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import AdminDashboard from "./AdminDashboard.jsx";
 import AdminRoute from "./AdminRoute.jsx";
@@ -333,11 +333,9 @@ function Careers() {
 
   useEffect(() => {
     let cancelled = false;
-
     const loadJobs = async () => {
       setLoading(true);
       setLoadError("");
-
       const { data, error } = await supabase
         .from("public_careers_jobs")
         .select("*")
@@ -345,7 +343,6 @@ function Careers() {
         .order("title", { ascending: true });
 
       if (cancelled) return;
-
       if (error) {
         console.error("Unable to load public careers listings:", error);
         setJobs([]);
@@ -353,22 +350,15 @@ function Careers() {
       } else {
         setJobs(Array.isArray(data) ? data : []);
       }
-
       setLoading(false);
     };
-
     loadJobs();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [refreshKey]);
 
   const totalPages = Math.max(1, Math.ceil(jobs.length / JOBS_PER_PAGE));
   const currentPage = Math.min(safeRequestedPage, totalPages);
-  const visibleJobs = jobs.slice(
-    (currentPage - 1) * JOBS_PER_PAGE,
-    currentPage * JOBS_PER_PAGE
-  );
+  const visibleJobs = jobs.slice((currentPage - 1) * JOBS_PER_PAGE, currentPage * JOBS_PER_PAGE);
 
   useEffect(() => {
     if (!loading && searchParams.has("page") && String(currentPage) !== searchParams.get("page")) {
@@ -383,101 +373,334 @@ function Careers() {
   const roleCountLabel = jobs.length === 1 ? "ROLE" : "ROLES";
 
   return (
-    <>
-      <section className="jobs-section section-pad">
-        <div className="section-heading">
-          <div><Eyebrow>OPEN POSITIONS</Eyebrow><h2>Find your <em>opportunity.</em></h2></div>
-          <span className="job-count">
-            {loading ? "LOADING OPEN ROLES" : loadError ? "VACANCIES UNAVAILABLE" : jobs.length + " OPEN " + roleCountLabel}
-          </span>
+    <section className="jobs-section section-pad">
+      <div className="section-heading">
+        <div><Eyebrow>OPEN POSITIONS</Eyebrow><h2>Find your <em>opportunity.</em></h2></div>
+        <span className="job-count">
+          {loading ? "LOADING OPEN ROLES" : loadError ? "VACANCIES UNAVAILABLE" : jobs.length + " OPEN " + roleCountLabel}
+        </span>
+      </div>
+
+      {loading ? (
+        <div className="jobs-state" role="status">
+          <span className="jobs-state-mark"><BriefcaseBusiness size={22}/></span>
+          <h3>Loading open positions</h3>
+          <p>Checking the latest opportunities at BEAUZEAD.</p>
         </div>
-
-        {loading ? (
-          <div className="jobs-state" role="status">
-            <span className="jobs-state-mark"><BriefcaseBusiness size={22}/></span>
-            <h3>Loading open positions</h3>
-            <p>Checking the latest opportunities at BEAUZEAD.</p>
-          </div>
-        ) : loadError ? (
-          <div className="jobs-state jobs-error" role="alert">
-            <span className="jobs-state-mark"><BriefcaseBusiness size={22}/></span>
-            <h3>Vacancies couldn't be loaded</h3>
-            <p>{loadError}</p>
-            <button type="button" className="jobs-retry" onClick={() => setRefreshKey((value) => value + 1)}>
-              Try again
-            </button>
-          </div>
-        ) : jobs.length === 0 ? (
-          <div className="no-jobs">
-            <span><BriefcaseBusiness size={23}/></span>
-            <h3>No open positions right now</h3>
-            <p>We are not currently advertising vacancies. Please revisit this page for future opportunities.</p>
-            <Link to="/contact" className="text-link">Make a general enquiry <ArrowUpRight size={15}/></Link>
-          </div>
-        ) : (
-          <>
-            <div className="jobs-list">
-              {visibleJobs.map((job) => {
-                const salary = formatJobSalary(job);
-                const meta = [
-                  job.company_name,
-                  job.department_name,
-                  job.job_category_name,
-                  job.location,
-                  job.employment_type_label,
-                  job.workplace_type_label,
-                ].filter(Boolean);
-
-                return (
-                  <article className="job-card" key={job.id}>
+      ) : loadError ? (
+        <div className="jobs-state jobs-error" role="alert">
+          <span className="jobs-state-mark"><BriefcaseBusiness size={22}/></span>
+          <h3>Vacancies couldn't be loaded</h3>
+          <p>{loadError}</p>
+          <button type="button" className="jobs-retry" onClick={() => setRefreshKey(value => value + 1)}>Try again</button>
+        </div>
+      ) : jobs.length === 0 ? (
+        <div className="no-jobs">
+          <span><BriefcaseBusiness size={23}/></span>
+          <h3>No open positions right now</h3>
+          <p>We are not currently advertising vacancies. Please revisit this page for future opportunities.</p>
+          <Link to="/contact" className="text-link">Make a general enquiry <ArrowUpRight size={15}/></Link>
+        </div>
+      ) : (
+        <>
+          <div className="jobs-list">
+            {visibleJobs.map(job => {
+              const salary = formatJobSalary(job);
+              const meta = [
+                job.company_name,
+                job.department_name,
+                job.location,
+                job.employment_type_label,
+                job.workplace_type_label,
+              ].filter(Boolean);
+              return (
+                <article className="job-card job-card-compact" key={job.id}>
+                  <div className="job-card-main">
                     <div className="job-card-meta">
                       {meta.map((item, index) => <span key={job.id + "-meta-" + index}>{item}</span>)}
                     </div>
                     <h3>{job.title}</h3>
-                    {job.description && <p className="job-description">{job.description}</p>}
-                    {job.requirements && (
-                      <div className="job-requirements">
-                        <strong>Requirements</strong>
-                        <p>{job.requirements}</p>
-                      </div>
-                    )}
-                    <div className="job-card-details">
-                      {salary && <div><small>Salary</small><b>{salary}</b></div>}
-                      <div><small>Openings</small><b>{job.openings}</b></div>
-                      <div><small>Apply by</small><b>{formatJobDeadline(job.application_deadline)}</b></div>
+                    <p className="job-card-summary">{(job.description || "").replace(/\s+/g, " ").trim()}</p>
+                    <div className="job-card-quick-facts">
+                      {salary && <span>{salary}</span>}
+                      <span>{job.openings} {Number(job.openings) === 1 ? "opening" : "openings"}</span>
+                      <span>Apply by {formatJobDeadline(job.application_deadline)}</span>
                     </div>
-                    <Link
-                      className="text-link"
-                      to={"/contact?subject=" + encodeURIComponent("Careers enquiry") + "&role=" + encodeURIComponent(job.title)}
-                    >
-                      Enquire about this role <ArrowUpRight size={15}/>
-                    </Link>
-                  </article>
-                );
-              })}
+                  </div>
+                  <div className="job-card-action">
+                    <Link className="job-view-button" to={"/careers/" + job.id}>View details <ArrowUpRight size={15}/></Link>
+                    <span>Applications open</span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          {totalPages > 1 && (
+            <nav className="job-pagination" aria-label="Careers pages">
+              <Link className={currentPage === 1 ? "page-control disabled" : "page-control"}
+                to={pageUrl(Math.max(1, currentPage - 1))}
+                aria-disabled={currentPage === 1}
+                tabIndex={currentPage === 1 ? -1 : 0}>Previous</Link>
+              <div className="page-numbers">
+                {Array.from({ length: totalPages }, (_, index) => index + 1).map(page => (
+                  <Link key={page} className={page === currentPage ? "page-number current" : "page-number"}
+                    to={pageUrl(page)} aria-current={page === currentPage ? "page" : undefined}>{page}</Link>
+                ))}
+              </div>
+              <Link className={currentPage === totalPages ? "page-control disabled" : "page-control"}
+                to={pageUrl(Math.min(totalPages, currentPage + 1))}
+                aria-disabled={currentPage === totalPages}
+                tabIndex={currentPage === totalPages ? -1 : 0}>Next</Link>
+            </nav>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function usePublicJob(jobId) {
+  const [job, setJob] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      setLoading(true);
+      setError("");
+      const { data, error: queryError } = await supabase
+        .from("public_careers_jobs")
+        .select("*")
+        .eq("id", jobId)
+        .maybeSingle();
+      if (cancelled) return;
+      if (queryError) {
+        console.error("Unable to load vacancy:", queryError);
+        setError("We couldn't load this vacancy right now. Please try again.");
+      } else if (!data) {
+        setError("This vacancy is no longer available.");
+      }
+      setJob(data || null);
+      setLoading(false);
+    };
+    if (jobId) load();
+    else { setError("The selected vacancy is invalid."); setLoading(false); }
+    return () => { cancelled = true; };
+  }, [jobId]);
+
+  return { job, loading, error };
+}
+
+function CareersUnavailable({ loading, error }) {
+  return (
+    <section className="job-detail-page section-pad">
+      <Link to="/careers" className="job-back-link"><ArrowRight size={14}/> Back to careers</Link>
+      <div className="jobs-state" role={loading ? "status" : "alert"}>
+        <span className="jobs-state-mark"><BriefcaseBusiness size={22}/></span>
+        <h3>{loading ? "Loading vacancy" : "Vacancy unavailable"}</h3>
+        <p>{loading ? "Retrieving the full job description." : error}</p>
+        {!loading && <Link className="text-link" to="/careers">View all open positions <ArrowUpRight size={15}/></Link>}
+      </div>
+    </section>
+  );
+}
+
+function JobDetails() {
+  const { jobId } = useParams();
+  const { job, loading, error } = usePublicJob(jobId);
+
+  if (loading || error || !job) return <CareersUnavailable loading={loading} error={error}/>;
+  const salary = formatJobSalary(job);
+
+  return (
+    <section className="job-detail-page section-pad">
+      <Link to="/careers" className="job-back-link"><ArrowRight size={14}/> Back to careers</Link>
+      <div className="job-detail-layout">
+        <article className="job-detail-main">
+          <div className="job-detail-kicker"><Eyebrow>CAREERS AT BEAUZEAD</Eyebrow></div>
+          <div className="job-detail-meta">
+            {[job.company_name, job.department_name, job.location, job.employment_type_label, job.workplace_type_label].filter(Boolean).map((item,index) => <span key={index}>{item}</span>)}
+          </div>
+          <h1>{job.title}</h1>
+          <div className="job-detail-section">
+            <h2>About the role</h2>
+            <p className="job-detail-copy">{job.description}</p>
+          </div>
+          {job.requirements && (
+            <div className="job-detail-section">
+              <h2>Requirements</h2>
+              <p className="job-detail-copy">{job.requirements}</p>
             </div>
-            {totalPages > 1 && (
-              <nav className="job-pagination" aria-label="Careers pages">
-                <Link className={currentPage === 1 ? "page-control disabled" : "page-control"}
-                  to={pageUrl(Math.max(1, currentPage - 1))}
-                  aria-disabled={currentPage === 1}
-                  tabIndex={currentPage === 1 ? -1 : 0}>Previous</Link>
-                <div className="page-numbers">
-                  {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
-                    <Link key={page} className={page === currentPage ? "page-number current" : "page-number"}
-                      to={pageUrl(page)} aria-current={page === currentPage ? "page" : undefined}>{page}</Link>
-                  ))}
-                </div>
-                <Link className={currentPage === totalPages ? "page-control disabled" : "page-control"}
-                  to={pageUrl(Math.min(totalPages, currentPage + 1))}
-                  aria-disabled={currentPage === totalPages}
-                  tabIndex={currentPage === totalPages ? -1 : 0}>Next</Link>
-              </nav>
-            )}
-          </>
-        )}
+          )}
+          <div className="job-detail-section job-detail-about-company">
+            <h2>About the company</h2>
+            <p>{job.company_name} is part of the BEAUZEAD group.</p>
+          </div>
+        </article>
+        <aside className="job-detail-aside">
+          <div className="job-apply-panel">
+            <span className="job-apply-eyebrow">POSITION OVERVIEW</span>
+            <h2>{job.title}</h2>
+            {salary && <div className="job-overview-item"><small>Salary range</small><b>{salary}</b></div>}
+            <div className="job-overview-item"><small>Location</small><b>{job.location}</b></div>
+            <div className="job-overview-item"><small>Employment type</small><b>{job.employment_type_label}</b></div>
+            <div className="job-overview-item"><small>Work arrangement</small><b>{job.workplace_type_label}</b></div>
+            <div className="job-overview-item"><small>Openings</small><b>{job.openings}</b></div>
+            <div className="job-overview-item"><small>Application deadline</small><b>{formatJobDeadline(job.application_deadline)}</b></div>
+            <Link to={"/careers/" + job.id + "/apply"} className="job-apply-button">Apply now <ArrowUpRight size={16}/></Link>
+            <p className="job-apply-note">No account or sign-in is required to apply.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+function JobApplication() {
+  const { jobId } = useParams();
+  const { job, loading, error } = usePublicJob(jobId);
+  const [form, setForm] = useState({ fullName: "", email: "", phone: "", website: "" });
+  const [cv, setCv] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [success, setSuccess] = useState(null);
+
+  const update = event => {
+    setForm(current => ({ ...current, [event.target.name]: event.target.value }));
+    setSubmitError("");
+  };
+
+  const selectCv = event => {
+    const file = event.target.files?.[0] || null;
+    setSubmitError("");
+    if (!file) { setCv(null); return; }
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    const allowed = ["pdf", "doc", "docx"];
+    if (!allowed.includes(extension)) {
+      setCv(null);
+      event.target.value = "";
+      setSubmitError("Upload your CV as a PDF, DOC or DOCX file.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setCv(null);
+      event.target.value = "";
+      setSubmitError("Your CV must be 5 MB or smaller.");
+      return;
+    }
+    setCv(file);
+  };
+
+  const submit = async event => {
+    event.preventDefault();
+    setSubmitError("");
+    if (!cv) {
+      setSubmitError("Please attach your CV before submitting.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const body = new FormData();
+      body.append("jobId", job.id);
+      body.append("fullName", form.fullName.trim());
+      body.append("email", form.email.trim());
+      body.append("phone", form.phone.trim());
+      body.append("website", form.website);
+      body.append("cv", cv, cv.name);
+
+      const { data, error: functionError } = await supabase.functions.invoke("submit-job-application", { body });
+      if (functionError) {
+        let message = functionError.message || "Your application could not be submitted.";
+        try {
+          const payload = await functionError.context?.json?.();
+          if (payload?.error) message = payload.error;
+        } catch {}
+        throw new Error(message);
+      }
+      if (!data?.success) throw new Error(data?.error || "Your application could not be submitted.");
+      setSuccess(data);
+      setForm({ fullName: "", email: "", phone: "", website: "" });
+      setCv(null);
+    } catch (submitFailure) {
+      setSubmitError(submitFailure?.message || "Your application could not be submitted. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading || error || !job) return <CareersUnavailable loading={loading} error={error}/>;
+
+  if (success) {
+    return (
+      <section className="job-application-page section-pad">
+        <div className="application-success">
+          <span className="application-success-icon"><Check size={28}/></span>
+          <Eyebrow>APPLICATION RECEIVED</Eyebrow>
+          <h1>Thank you for applying.</h1>
+          <p>Your application for <strong>{job.title}</strong> has been submitted successfully. Our recruitment team will review your details.</p>
+          {success.reference && <span className="application-reference">Application reference: {success.reference}</span>}
+          <Link className="job-view-button" to="/careers">Back to careers <ArrowUpRight size={15}/></Link>
+        </div>
       </section>
-    </>
+    );
+  }
+
+  return (
+    <section className="job-application-page section-pad">
+      <Link to={"/careers/" + job.id} className="job-back-link"><ArrowRight size={14}/> Back to job details</Link>
+      <div className="job-application-layout">
+        <div className="job-application-intro">
+          <Eyebrow>JOIN BEAUZEAD</Eyebrow>
+          <h1>Apply for<br/><em>{job.title}</em></h1>
+          <p>Complete the form below and attach your CV. No registration or sign-in is needed.</p>
+          <div className="application-job-summary">
+            <b>{job.title}</b>
+            <span>{job.company_name} · {job.location}</span>
+            <span>Apply by {formatJobDeadline(job.application_deadline)}</span>
+          </div>
+        </div>
+
+        <form className="job-application-form" onSubmit={submit}>
+          <div className="application-form-heading">
+            <span>APPLICATION FORM</span>
+            <h2>Your details</h2>
+            <p>Fields marked with * are required.</p>
+          </div>
+          <label>Full name <b>*</b>
+            <input name="fullName" type="text" required minLength={2} maxLength={120} autoComplete="name"
+              value={form.fullName} onChange={update} placeholder="Enter your full name"/>
+          </label>
+          <label>Email address <b>*</b>
+            <input name="email" type="email" required maxLength={254} autoComplete="email"
+              value={form.email} onChange={update} placeholder="you@example.com"/>
+          </label>
+          <label>Contact number <b>*</b>
+            <input name="phone" type="tel" required minLength={7} maxLength={30} autoComplete="tel"
+              value={form.phone} onChange={update} placeholder="+44 7000 000000"/>
+          </label>
+          <label className="application-file-field">Upload CV <b>*</b>
+            <span className={"application-file-drop " + (cv ? "has-file" : "")}>
+              <FileText size={23}/>
+              <strong>{cv ? cv.name : "Choose your CV"}</strong>
+              <small>{cv ? (cv.size / (1024 * 1024)).toFixed(2) + " MB · Ready to upload" : "PDF, DOC or DOCX · Maximum 5 MB"}</small>
+              <input type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                required={!cv} onChange={selectCv}/>
+            </span>
+          </label>
+          <label className="application-honeypot" aria-hidden="true">
+            Website
+            <input name="website" tabIndex={-1} autoComplete="off" value={form.website} onChange={update}/>
+          </label>
+          {submitError && <p className="application-form-error" role="alert">{submitError}</p>}
+          <button className="job-apply-button application-submit" type="submit" disabled={submitting}>
+            {submitting ? "Submitting application..." : "Submit application"} <ArrowUpRight size={16}/>
+          </button>
+          <p className="application-privacy-note">Your details and CV will only be available to the authorised BEAUZEAD recruitment team for this vacancy.</p>
+        </form>
+      </div>
+    </section>
   );
 }
 function News() {
@@ -505,7 +728,7 @@ function Contact() {
     e.preventDefault();
     setSent(true);
   };
-  return <><section className="contact-section section-pad"><div className="contact-info"><Eyebrow>GET IN TOUCH</Eyebrow><h2>We welcome<br /><em>good conversations.</em></h2><div className="contact-method"><Mail/><div><small>CORPORATE EMAIL</small><span>Contact details will be published here.</span></div></div><div className="contact-method"><Building2/><div><small>COMPANY</small><span>BEAUZEAD LTD · United Kingdom</span></div></div><div className="contact-method"><MapPin/><div><small>REGISTERED OFFICE</small><span>Wellingborough, England, United Kingdom</span></div></div></div><form className="contact-form" onSubmit={submit}><label>Your name<input name="name" value={form.name} onChange={update} required placeholder="Full name"/></label><label>Email address<input name="email" type="email" value={form.email} onChange={update} required placeholder="you@example.com"/></label><label>Enquiry type<select name="subject" value={form.subject} onChange={update}><option>General enquiry</option><option>Careers enquiry</option><option>Portal account access</option><option>Business partnership</option><option>Media enquiry</option><option>Careers enquiry</option></select></label><label>Message<textarea name="message" rows="5" value={form.message} onChange={update} required placeholder="How can we help?"/></label><button className="button button-dark" type="submit">Send enquiry <Send size={15}/></button>{sent && <p className="form-note">This form is currently a UI preview and is not connected to an inbox or submission service.</p>}</form></section></>;
+  return <><section className="contact-section section-pad"><div className="contact-info"><Eyebrow>GET IN TOUCH</Eyebrow><h2>We welcome<br /><em>good conversations.</em></h2><div className="contact-method"><Mail/><div><small>CORPORATE EMAIL</small><span>Contact details will be published here.</span></div></div><div className="contact-method"><Building2/><div><small>COMPANY</small><span>BEAUZEAD LTD · United Kingdom</span></div></div><div className="contact-method"><MapPin/><div><small>REGISTERED OFFICE</small><span>Wellingborough, England, United Kingdom</span></div></div></div><form className="contact-form" onSubmit={submit}><label>Your name<input name="name" value={form.name} onChange={update} required placeholder="Full name"/></label><label>Email address<input name="email" type="email" value={form.email} onChange={update} required placeholder="you@example.com"/></label><label>Enquiry type<select name="subject" value={form.subject} onChange={update}><option>General enquiry</option><option>Careers enquiry</option><option>Portal account access</option><option>Business partnership</option><option>Media enquiry</option></select></label><label>Message<textarea name="message" rows="5" value={form.message} onChange={update} required placeholder="How can we help?"/></label><button className="button button-dark" type="submit">Send enquiry <Send size={15}/></button>{sent && <p className="form-note">This form is currently a UI preview and is not connected to an inbox or submission service.</p>}</form></section></>;
 }
 
 function Legal() {
@@ -678,7 +901,7 @@ function AnimatedRoutes() {
   }
 
   return <AnimatePresence mode="wait"><motion.main key={location.pathname} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-7}} transition={{duration:.24}}><Routes location={location}>
-    <Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/businesses" element={<Businesses/>}/><Route path="/businesses/:slug" element={<BusinessDetail/>}/><Route path="/vision" element={<Vision/>}/><Route path="/careers" element={<Careers/>}/><Route path="/admin/setup" element={<AdminSetup/>}/><Route path="/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employee/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employer/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/admin/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/news" element={<News/>}/><Route path="/contact" element={<Contact/>}/><Route path="/legal" element={<Legal/>}/><Route path="/privacy" element={<Privacy/>}/><Route path="*" element={<NotFound/>}/>
+    <Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/businesses" element={<Businesses/>}/><Route path="/businesses/:slug" element={<BusinessDetail/>}/><Route path="/vision" element={<Vision/>}/><Route path="/careers" element={<Careers/>}/><Route path="/careers/:jobId/apply" element={<JobApplication/>}/><Route path="/careers/:jobId" element={<JobDetails/>}/><Route path="/admin/setup" element={<AdminSetup/>}/><Route path="/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employee/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employer/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/admin/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/news" element={<News/>}/><Route path="/contact" element={<Contact/>}/><Route path="/legal" element={<Legal/>}/><Route path="/privacy" element={<Privacy/>}/><Route path="*" element={<NotFound/>}/>
   </Routes></motion.main></AnimatePresence>;
 }
 
