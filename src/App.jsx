@@ -8,7 +8,7 @@ import { supabase } from "./supabase";
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, Building2,
   Check, ChevronDown, Code2, Eye, EyeOff, Globe2, LockKeyhole, Mail, MapPin, Menu, Network,
-  Newspaper, Package, Send, ShieldCheck, Sparkles, X
+  Newspaper, Package, Send, ShieldCheck, Sparkles, FileText, X
 } from "lucide-react";
 
 const businesses = [
