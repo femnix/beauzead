@@ -733,7 +733,7 @@ function AdminDashboard({ profile }) {
         if (value !== undefined) payload[field.key] = value;
       }
 
-      if (config.key === "code" && !/^[a-z][a-z0-9_]{1,49}$/.test(String(form[config.key] || "")) && masterDataEditingKey === null) {
+      if (config.key === "code" && !/^[a-z][a-z0-9_]{1,49}$/.test(String(payload[config.key] || "")) && masterDataEditingKey === null) {
         setToast("Use a lowercase code with letters, numbers and underscores.");
         return;
       }
