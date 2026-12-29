@@ -1185,7 +1185,7 @@ function AdminDashboard({ profile }) {
               <section className="ca-overview-row">
                 <article className="ca-card ca-hiring-card"><div className="ca-card-heading"><div><span className="ca-eyebrow">RECRUITMENT</span><h2>Hiring activity</h2></div><button type="button" className="ca-text-link" onClick={() => choosePage("jobs")}>View vacancies <ArrowUpRight size={14}/></button></div><div className="ca-empty-widget">No recruitment data available.</div></article>
 
-                <article className="ca-card ca-pipeline-card"><div className="ca-card-heading"><div><span className="ca-eyebrow">TALENT PIPELINE</span><h2>Candidate stages</h2></div><button type="button" className="ca-square-action" aria-label="View candidates" onClick={() => choosePage("candidates")}><ArrowUpRight size={16}/></button></div><div className="ca-empty-widget">No candidate records available.</div></article>
+                <article className="ca-card ca-pipeline-card"><div className="ca-card-heading"><div><span className="ca-eyebrow">TALENT PIPELINE</span><h2>Candidate stages</h2></div><button type="button" className="ca-square-action" aria-label="View applicants" onClick={() => choosePage("applicants")}><ArrowUpRight size={16}/></button></div><div className="ca-empty-widget">No candidate records available.</div></article>
               </section>
 
               <section className="ca-overview-row ca-overview-row-bottom">
