@@ -1341,20 +1341,30 @@ function AdminDashboard({ profile }) {
                 <section className="ca-table-card">
                   <div className="ca-table-toolbar">
                     <div className="ca-table-context">
-                      <b>Submitted applications</b>
+                      <b>{selectedApplicantJobId ? ((applicantJobs.find(job => job.id === selectedApplicantJobId)?.title) || "Selected vacancy") + " applicants" : "All submitted applications"}</b>
                       <span>{filteredRows.length} applicants</span>
                     </div>
-                    <div className="ca-table-tools">
+                    <div className="ca-table-tools ca-applicant-toolbar">
+                      <select className="ca-filter-button ca-applicant-job-filter" aria-label="Filter applicants by vacancy" value={selectedApplicantJobId} onChange={event => {
+                        const params = new URLSearchParams(searchParams);
+                        if (event.target.value) params.set("job", event.target.value);
+                        else params.delete("job");
+                        params.delete("page");
+                        setSearchParams(params);
+                      }}>
+                        <option value="">All vacancies</option>
+                        {applicantJobs.map(job => <option key={job.id} value={job.id}>{job.title} · {job.company?.name || "BEAUZEAD"}</option>)}
+                      </select>
                       <button type="button" className="ca-filter-button" onClick={exportRows}><Download size={15}/> Export</button>
-                      <label className="ca-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search applicants, jobs or email"/></label>
-                      <button type="button" className="ca-filter-button" onClick={() => setSearch("")}><Filter size={15}/> Clear</button>
+                      <label className="ca-search"><Search size={16}/><input value={search} onChange={event => {setSearch(event.target.value);setPageInUrl(1);}} placeholder="Search applicants, jobs or email"/></label>
+                      <button type="button" className="ca-filter-button" onClick={() => {setSearch("");setPageInUrl(1);}}><Filter size={15}/> Clear</button>
                     </div>
                   </div>
                   <div className="ca-table-wrap">
                     <table>
-                      <thead><tr><th>Applicant</th><th>Position</th><th>Email</th><th>Contact number</th><th>Applied</th><th>Status</th><th>Review</th></tr></thead>
+                      <thead><tr><th>Applicant</th><th>Position</th><th>Email</th><th>Contact number</th><th>Applied</th><th>Status</th><th>Email update</th><th>Review</th></tr></thead>
                       <tbody>
-                        {filteredRows.map(row => (
+                        {pageRows(filteredRows).map(row => (
                           <tr key={row.id}>
                             <td><b className="ca-cell-title">{row.name}</b></td>
                             <td>{row.position}</td>
@@ -1362,19 +1372,21 @@ function AdminDashboard({ profile }) {
                             <td>{row.phone}</td>
                             <td>{row.applied}</td>
                             <td><StatusTag value={row.status}/></td>
+                            <td><StatusTag value={row.emailStatus === "sent" ? "Email sent" : row.emailStatus === "failed" ? "Email failed" : "Not sent"}/></td>
                             <td><button type="button" className="ca-master-edit" onClick={() => openApplicant(row.id)}><Eye size={13}/> View</button></td>
                           </tr>
                         ))}
                         {!filteredRows.length && (
-                          <tr><td className="ca-empty" colSpan={7}>
-                            {applicantsLoading ? "Loading applicants..." : applicantsLoadError || "No applications have been submitted yet."}
+                          <tr><td className="ca-empty" colSpan={8}>
+                            {applicantsLoading ? "Loading applicants..." : applicantsLoadError || "No applications have been submitted for this vacancy yet."}
                           </td></tr>
                         )}
                       </tbody>
                     </table>
                   </div>
+                  {renderPagination(filteredRows.length)}
                   <div className="ca-table-footer">
-                    <span>Showing {filteredRows.length} applications</span>
+                    <span>Showing {pageRows(filteredRows).length} of {filteredRows.length} applications</span>
                     <span>CV files are private and require authorised access.</span>
                   </div>
                 </section>
@@ -1390,7 +1402,7 @@ function AdminDashboard({ profile }) {
                   </div>
                   <div className="ca-master-tabs">
                     {Object.entries(masterDataCatalogs).map(([key,config]) => (
-                      <button type="button" key={key} className={masterDataKey === key ? "active" : ""} onClick={() => {setMasterDataKey(key);setSearch("");}}>{config.label}</button>
+                      <button type="button" key={key} className={masterDataKey === key ? "active" : ""} onClick={() => {setMasterDataKey(key);setSearch("");setPageInUrl(1);}}>{config.label}</button>
                     ))}
                     <button type="button" onClick={() => choosePage("departments")}>Departments</button>
                   </div>
@@ -1398,15 +1410,15 @@ function AdminDashboard({ profile }) {
                     <div className="ca-table-toolbar">
                       <div className="ca-table-context"><b>{masterDataCatalogs[masterDataKey].label}</b><span>{masterDataFilteredRows.length} records</span></div>
                       <div className="ca-table-tools">
-                        <label className="ca-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={"Search "+masterDataCatalogs[masterDataKey].label.toLowerCase()}/></label>
-                        <button type="button" className="ca-filter-button" onClick={() => setSearch("")}><Filter size={15}/>Clear</button>
+                        <label className="ca-search"><Search size={16}/><input value={search} onChange={event => {setSearch(event.target.value);setPageInUrl(1);}} placeholder={"Search "+masterDataCatalogs[masterDataKey].label.toLowerCase()}/></label>
+                        <button type="button" className="ca-filter-button" onClick={() => {setSearch("");setPageInUrl(1);}}><Filter size={15}/>Clear</button>
                       </div>
                     </div>
                     <div className="ca-table-wrap">
                       <table>
                         <thead><tr>{masterDataCatalogs[masterDataKey].columns.map(([key,label]) => <th key={key}>{label}</th>)}<th>Actions</th></tr></thead>
                         <tbody>
-                          {masterDataFilteredRows.map(row => (
+                          {pageRows(masterDataFilteredRows).map(row => (
                             <tr key={row[masterDataCatalogs[masterDataKey].key]}>
                               {masterDataCatalogs[masterDataKey].columns.map(([key]) => (
                                 <td key={key}>
@@ -1425,7 +1437,8 @@ function AdminDashboard({ profile }) {
                         </tbody>
                       </table>
                     </div>
-                    <div className="ca-table-footer"><span>Showing {masterDataFilteredRows.length} records</span><span>Records can be deactivated; referenced codes are retained.</span></div>
+                    {renderPagination(masterDataFilteredRows.length)}
+                    <div className="ca-table-footer"><span>Showing {pageRows(masterDataFilteredRows).length} of {masterDataFilteredRows.length} records</span><span>Records can be deactivated; referenced codes are retained.</span></div>
                   </section>
                 </section>
               ) : active === "settings" ? (
@@ -1439,10 +1452,11 @@ function AdminDashboard({ profile }) {
                 <section className="ca-table-card">
                   <div className="ca-table-toolbar"><div className="ca-table-context"><b>{currentConfig.title}</b><span>{filteredRows.length} records</span></div><div className="ca-table-tools"><button type="button" className="ca-filter-button" onClick={exportRows}><Download size={15}/> Export</button>{(modalFields[active] || active === "branches") && <button type="button" className="ca-button primary" onClick={() => openCreate()}><Plus size={16}/>{currentConfig.action}</button>}<label className="ca-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={"Search "+currentConfig.title.toLowerCase()}/></label><button type="button" className="ca-filter-button" onClick={() => setSearch("")}><Filter size={15}/> Clear</button></div></div>
                   <div className="ca-table-wrap"><table><thead><tr>{currentConfig.columns.map(([,label]) => <th key={label}>{label}</th>)}</tr></thead><tbody>
-                    {filteredRows.map((row,index) => <tr key={index}>{currentConfig.columns.map(([key]) => <td key={key}>{key==="status" || key==="stage" ? <StatusTag value={row[key]}/> : ["name","title","candidate","employee","action"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> : row[key] || "—"}</td>)}</tr>)}
+                    {pageRows(filteredRows).map((row,index) => <tr key={row.id || index}>{currentConfig.columns.map(([key]) => <td key={key}>{active === "jobs" && key === "applicants" ? <button type="button" className="ca-applicant-count-link" onClick={() => choosePage("applicants",{jobId:row.id})}><Users size={13}/><b>{row.applicants ?? 0}</b><span>View applicants</span></button> : key==="status" || key==="stage" ? <StatusTag value={row[key]}/> : ["name","title","candidate","employee","action"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> : row[key] || "—"}</td>)}</tr>)}
                     {!filteredRows.length && <tr><td className="ca-empty" colSpan={currentConfig.columns.length}>{active === "branches" && branchesLoading ? "Loading branches..." : active === "branches" && branchLoadError ? branchLoadError : active === "employees" && employeesLoading ? "Loading employees..." : active === "employees" && employeeLoadError ? employeeLoadError : active === "jobs" && jobsLoading ? "Loading job listings..." : active === "jobs" && jobLoadError ? jobLoadError : active === "departments" && departmentsLoading ? "Loading departments..." : active === "departments" && departmentLoadError ? departmentLoadError : "No records available."}</td></tr>}
                   </tbody></table></div>
-                  <div className="ca-table-footer"><span>Showing {filteredRows.length} records</span></div>
+                  {renderPagination(filteredRows.length)}
+                  <div className="ca-table-footer"><span>Showing {pageRows(filteredRows).length} of {filteredRows.length} records</span></div>
                 </section>
               )}
             </>
@@ -1649,6 +1663,34 @@ function AdminDashboard({ profile }) {
                 <Download size={15}/>{applicantCvLoading ? "Preparing..." : "Download CV"}
               </button>
             </div>
+            <section className="ca-applicant-email-panel">
+              <div className="ca-applicant-email-heading">
+                <div><span className="ca-eyebrow">APPLICANT NOTIFICATIONS</span><b>Status update email</b></div>
+                <StatusTag value={selectedApplicant.status_email_status === "sent" ? "Sent" : selectedApplicant.status_email_status === "failed" ? "Failed" : "Not sent"}/>
+              </div>
+              <p>{selectedApplicant.status_email_status === "sent"
+                ? "The applicant was last emailed about: " + (selectedApplicant.status_email_for || "their application") + (selectedApplicant.status_email_sent_at ? " · " + new Date(selectedApplicant.status_email_sent_at).toLocaleString() : "")
+                : selectedApplicant.status_email_status === "failed"
+                  ? selectedApplicant.status_email_last_error || "The last email attempt failed."
+                  : "A status update email is sent automatically whenever the application status changes."}</p>
+              {selectedApplicant.status_email_status === "failed" && (
+                <button type="button" className="ca-master-edit" onClick={retryApplicantStatusEmail} disabled={applicantEmailRetrying}>
+                  <Mail size={13}/>{applicantEmailRetrying ? "Retrying..." : "Retry email"}
+                </button>
+              )}
+              {selectedApplicant.emailLogs?.length > 0 && (
+                <div className="ca-applicant-email-history">
+                  <b>Recent email history</b>
+                  {selectedApplicant.emailLogs.map(log => (
+                    <div key={log.id}>
+                      <span>{log.status_value.replaceAll("_"," ")} · {new Date(log.created_at).toLocaleString()}</span>
+                      <StatusTag value={log.result === "sent" ? "Sent" : log.result === "failed" ? "Failed" : "Pending"}/>
+                      {log.error_message && <small>{log.error_message}</small>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
             <div className="ca-applicant-review-fields">
               <label>Application status
                 <select value={selectedApplicant.status} onChange={event => setSelectedApplicant(current => ({...current,status:event.target.value}))}>
