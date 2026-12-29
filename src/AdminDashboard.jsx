@@ -585,12 +585,68 @@ function AdminDashboard({ profile }) {
     return () => { current = false; };
   }, [active, departmentRefresh]);
 
+  useEffect(() => {
+    if (active !== "master_data" || profile?.role_code !== "super_admin") return undefined;
+    let current = true;
+    const config = masterDataCatalogs[masterDataKey];
+    if (!config) return undefined;
+    setMasterDataLoading(true);
+    setMasterDataError("");
+
+    const loadMasterData = async () => {
+      let query = supabase.from(config.table).select(config.select || "*");
+      if (config.orderBy) query = query.order(config.orderBy, { ascending: true });
+      if (config.key !== config.orderBy) query = query.order(config.key, { ascending: true });
+      const [{ data, error }, { data: currencies, error: currencyError }] = await Promise.all([
+        query,
+        supabase.from("currencies").select("code,name,symbol").eq("is_active", true).order("name", { ascending: true }),
+      ]);
+
+      if (!current) return;
+      if (error || currencyError) {
+        setMasterDataRows([]);
+        setMasterDataCurrencies([]);
+        setMasterDataError(error?.message || currencyError?.message || "Could not load master data.");
+        setMasterDataLoading(false);
+        return;
+      }
+
+      setMasterDataRows(data || []);
+      setMasterDataCurrencies(currencies || []);
+      setMasterDataLoading(false);
+    };
+
+    loadMasterData().catch(error => {
+      if (!current) return;
+      setMasterDataError(error?.message || "Could not load master data from Supabase.");
+      setMasterDataLoading(false);
+    });
+
+    return () => { current = false; };
+  }, [active, masterDataKey, masterDataRefresh, profile?.role_code]);
+
   const filteredRows = useMemo(() => {
     const list = rows[active] || [];
     if (!search.trim()) return list;
     const query = search.trim().toLowerCase();
     return list.filter(row => Object.values(row).some(value => String(value).toLowerCase().includes(query)));
   }, [active, rows, search]);
+
+  const masterDataFilteredRows = useMemo(() => {
+    if (!search.trim()) return masterDataRows;
+    const query = search.trim().toLowerCase();
+    return masterDataRows.filter(row => Object.values(row).some(value => {
+      if (value && typeof value === "object") return Object.values(value).some(nested => String(nested).toLowerCase().includes(query));
+      return String(value ?? "").toLowerCase().includes(query);
+    }));
+  }, [masterDataRows, search]);
+
+  const openMasterDataEdit = row => {
+    const config = masterDataCatalogs[masterDataKey];
+    setMasterDataEditingKey(row[config.key]);
+    setForm(Object.fromEntries(config.fields.map(field => [field.key, row[field.key] ?? (field.defaultValue ?? "")])));
+    setModalOpen(true);
+  };
 
   const choosePage = id => {
     setActive(id);
@@ -611,6 +667,14 @@ function AdminDashboard({ profile }) {
 
   const openCreate = (id = active) => {
     setActive(id);
+    if (id === "master_data") {
+      setMasterDataEditingKey(null);
+      const config = masterDataCatalogs[masterDataKey];
+      setForm(Object.fromEntries(config.fields.filter(field => field.defaultValue !== undefined).map(field => [field.key, field.defaultValue])));
+      setModalOpen(true);
+      setSidebarOpen(false);
+      return;
+    }
     setForm(
       id === "branches"
         ? { company_id: profile?.company_id || "" }
@@ -628,6 +692,73 @@ function AdminDashboard({ profile }) {
 
   const submitRecord = async event => {
     event.preventDefault();
+
+    if (active === "master_data") {
+      const config = masterDataCatalogs[masterDataKey];
+      if (!config || profile?.role_code !== "super_admin") {
+        setToast("Only a Super Admin can manage master data.");
+        return;
+      }
+
+      const payload = {};
+      for (const field of config.fields) {
+        if (masterDataEditingKey !== null && field.key === config.key) continue;
+        let value = form[field.key];
+        if (field.type === "checkbox") value = Boolean(value);
+        else if (field.type === "number") value = value === "" || value == null ? (field.defaultValue ?? null) : Number(value);
+        else if (typeof value === "string") value = value.trim() || null;
+        if (field.uppercase && typeof value === "string") value = value.toUpperCase();
+        if (field.required && (value === null || value === undefined || value === "")) {
+          setToast("Complete the required field: " + field.label + ".");
+          return;
+        }
+        if (value !== undefined) payload[field.key] = value;
+      }
+
+      if (config.key === "code" && !/^[a-z][a-z0-9_]{1,49}$/.test(String(form[config.key] || "")) && masterDataEditingKey === null) {
+        setToast("Use a lowercase code with letters, numbers and underscores.");
+        return;
+      }
+      if (config.key === "iso2" && !/^[A-Z]{2}$/.test(String(form.iso2 || "").toUpperCase())) {
+        setToast("Enter a valid two-letter ISO country code.");
+        return;
+      }
+      if (config.key === "code" && masterDataKey === "currencies" && !/^[A-Z]{3}$/.test(String(form.code || "").toUpperCase())) {
+        setToast("Enter a valid three-letter ISO currency code.");
+        return;
+      }
+
+      setMasterDataSaving(true);
+      try {
+        let result;
+        if (masterDataEditingKey !== null) {
+          result = await supabase
+            .from(config.table)
+            .update(payload)
+            .eq(config.key, masterDataEditingKey)
+            .select(config.key)
+            .single();
+        } else {
+          result = await supabase
+            .from(config.table)
+            .insert(payload)
+            .select(config.key)
+            .single();
+        }
+        if (result.error) throw result.error;
+        setModalOpen(false);
+        setForm({});
+        setMasterDataEditingKey(null);
+        setMasterDataRefresh(value => value + 1);
+        setToast(config.label.replace(/s$/, "") + (masterDataEditingKey !== null ? " updated." : " created."));
+        window.setTimeout(() => setToast(""), 4500);
+      } catch (error) {
+        setToast(error?.message || "Could not save master data.");
+      } finally {
+        setMasterDataSaving(false);
+      }
+      return;
+    }
 
     if (active === "branches") {
       const countryCode = (form.country_code || "").trim().toUpperCase();
