@@ -41,7 +41,7 @@ const navGroups = [
 
 const pageConfig = {
   users: { title: "User management", eyebrow: "PEOPLE", description: "Manage portal accounts, access status and company assignments.", action: "Add user", columns: [["name","Name"],["userId","User ID"],["role","Role"],["company","Company"],["status","Status"],["lastActive","Last active"]] },
-  employees: { title: "Employees", eyebrow: "PEOPLE", description: "Maintain employee records, reporting lines and employment details.", action: "Add employee", columns: [["name","Employee"],["employeeId","Employee ID"],["department","Department"],["employeeType","Employee type"],["workShift","Work shift"],["country","Country"],["company","Company"],["branch","Branch"],["status","Status"]] },
+  employees: { title: "Employees", eyebrow: "PEOPLE", description: "Maintain employee records, reporting lines and employment details.", action: "Add employee", columns: [["name","Employee"],["employeeId","Employee ID"],["department","Department"],["employeeType","Employee type"],["workShift","Work shift"],["country","Country"],["educationLevel","Education"],["maritalStatus","Marital status"],["company","Company"],["branch","Branch"],["status","Status"]] },
   jobs: { title: "Job listings", eyebrow: "TALENT ACQUISITION", description: "Create vacancies and monitor applications across the group.", action: "Create job", columns: [["title","Position"],["jobCategory","Job category"],["department","Department"],["company","Company"],["employmentType","Employment type"],["workArrangement","Work arrangement"],["applicants","Applicants"],["location","Location"],["status","Status"]] },
   candidates: { title: "Candidates", eyebrow: "TALENT ACQUISITION", description: "Track applicants, candidate stages and recruitment progress.", action: "Add candidate", columns: [["name","Candidate"],["position","Applied for"],["source","Source"],["applied","Applied"],["stage","Stage"],["status","Status"]] },
   interviews: { title: "Interviews", eyebrow: "TALENT ACQUISITION", description: "Coordinate interview schedules, panels and candidate outcomes.", action: "Schedule interview", columns: [["candidate","Candidate"],["position","Position"],["interviewer","Interviewer"],["date","Date"],["time","Time"],["status","Status"]] },
@@ -194,9 +194,10 @@ function getInitials(name = "Admin") {
 }
 
 function StatusTag({ value }) {
-  const tone = /active|open|paid|success|present|available|ready|scheduled|enabled/i.test(value)
+  const status = String(value || "").trim();
+  const tone = /^(active|open|paid|success|present|available|ready|scheduled|enabled)$/i.test(status)
     ? "positive"
-    : /pending|review|shortlisted|onboarding|draft|awaiting|leave/i.test(value)
+    : /^(pending|review|shortlisted|onboarding|draft|awaiting|leave)$/i.test(status)
       ? "warning"
       : "neutral";
   return <span className={"ca-status " + tone}><i />{value || "—"}</span>;
@@ -400,6 +401,8 @@ function AdminDashboard({ profile }) {
           employeeType: employee.employee_type?.name || "—",
           workShift: employee.work_shift?.name || "—",
           country: employee.country?.name || "—",
+          educationLevel: employee.education_level?.name || "—",
+          maritalStatus: employee.marital_status?.name || "—",
           company: employee.company?.name || "—",
           branch: employee.branch?.name || "—",
           status: employee.status,
@@ -750,7 +753,7 @@ function AdminDashboard({ profile }) {
         setForm({});
         setMasterDataEditingKey(null);
         setMasterDataRefresh(value => value + 1);
-        setToast(config.label.replace(/s$/, "") + (masterDataEditingKey !== null ? " updated." : " created."));
+        setToast(config.label + " record " + (masterDataEditingKey !== null ? "updated." : "created."));
         window.setTimeout(() => setToast(""), 4500);
       } catch (error) {
         setToast(error?.message || "Could not save master data.");
@@ -1076,7 +1079,7 @@ function AdminDashboard({ profile }) {
                       <h1>Master data</h1>
                       <p>Manage shared lists used by employee, recruitment and organisation forms.</p>
                     </div>
-                    <button type="button" className="ca-button primary" onClick={() => openCreate("master_data")}><Plus size={16}/>Add {masterDataCatalogs[masterDataKey].label.replace(/s$/, "")}</button>
+                    <button type="button" className="ca-button primary" onClick={() => openCreate("master_data")}><Plus size={16}/>Add new record</button>
                   </div>
                   <div className="ca-master-tabs">
                     {Object.entries(masterDataCatalogs).map(([key,config]) => (
