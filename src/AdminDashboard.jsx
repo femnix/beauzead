@@ -982,7 +982,7 @@ function AdminDashboard({ profile }) {
         {navGroups.map(group => (
           <div className="ca-nav-group" key={group.label}>
             <p>{group.label}</p>
-            {group.items.map(item => {
+            {group.items.filter(item => item.id !== "master_data" || profile?.role_code === "super_admin").map(item => {
               const Icon = item.icon;
               return (
                 <button key={item.id} type="button" className={"ca-nav-link " + (active === item.id ? "active" : "")} onClick={() => choosePage(item.id)} aria-current={active === item.id ? "page" : undefined}>
@@ -1068,7 +1068,57 @@ function AdminDashboard({ profile }) {
           ) : (
             <>
 
-              {active === "settings" ? (
+              {active === "master_data" ? (
+                <section className="ca-master-data">
+                  <div className="ca-master-intro">
+                    <div>
+                      <span className="ca-eyebrow">REFERENCE DATA</span>
+                      <h1>Master data</h1>
+                      <p>Manage shared lists used by employee, recruitment and organisation forms.</p>
+                    </div>
+                    <button type="button" className="ca-button primary" onClick={() => openCreate("master_data")}><Plus size={16}/>Add {masterDataCatalogs[masterDataKey].label.replace(/s$/, "")}</button>
+                  </div>
+                  <div className="ca-master-tabs">
+                    {Object.entries(masterDataCatalogs).map(([key,config]) => (
+                      <button type="button" key={key} className={masterDataKey === key ? "active" : ""} onClick={() => {setMasterDataKey(key);setSearch("");}}>{config.label}</button>
+                    ))}
+                    <button type="button" onClick={() => choosePage("departments")}>Departments</button>
+                  </div>
+                  <section className="ca-table-card">
+                    <div className="ca-table-toolbar">
+                      <div className="ca-table-context"><b>{masterDataCatalogs[masterDataKey].label}</b><span>{masterDataFilteredRows.length} records</span></div>
+                      <div className="ca-table-tools">
+                        <label className="ca-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={"Search "+masterDataCatalogs[masterDataKey].label.toLowerCase()}/></label>
+                        <button type="button" className="ca-filter-button" onClick={() => setSearch("")}><Filter size={15}/>Clear</button>
+                      </div>
+                    </div>
+                    <div className="ca-table-wrap">
+                      <table>
+                        <thead><tr>{masterDataCatalogs[masterDataKey].columns.map(([key,label]) => <th key={key}>{label}</th>)}<th>Actions</th></tr></thead>
+                        <tbody>
+                          {masterDataFilteredRows.map(row => (
+                            <tr key={row[masterDataCatalogs[masterDataKey].key]}>
+                              {masterDataCatalogs[masterDataKey].columns.map(([key]) => (
+                                <td key={key}>
+                                  {key === "status" ? <StatusTag value={row.is_active ? "Active" : "Inactive"}/> :
+                                   key === "currencyDisplay" ? (row.currency?.code ? row.currency.code+" · "+row.currency.name : row.currency_code || "—") :
+                                   ["start_time","end_time"].includes(key) ? (row[key] ? row[key].slice(0,5) : "—") :
+                                   key === "symbol" ? <b className="ca-cell-title">{row[key] || "—"}</b> :
+                                   ["name","label","code","iso2"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> :
+                                   row[key] || "—"}
+                                </td>
+                              ))}
+                              <td><button type="button" className="ca-master-edit" onClick={() => openMasterDataEdit(row)}><Pencil size={13}/>Edit</button></td>
+                            </tr>
+                          ))}
+                          {!masterDataFilteredRows.length && <tr><td className="ca-empty" colSpan={masterDataCatalogs[masterDataKey].columns.length+1}>{masterDataLoading ? "Loading master data..." : masterDataError || "No records found."}</td></tr>}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="ca-table-footer"><span>Showing {masterDataFilteredRows.length} records</span><span>Records can be deactivated; referenced codes are retained.</span></div>
+                  </section>
+                </section>
+              ) : active === "settings" ? (
                 <section className="ca-settings-grid">
                   <article className="ca-card"><div className="ca-card-heading"><div><span className="ca-eyebrow">GENERAL</span><h2>Organisation preferences</h2></div><Building2 size={20}/></div><label>Organisation name<input placeholder="Enter organisation name"/></label><label>Default timezone<select defaultValue=""><option value="" disabled>Choose timezone</option><option>Europe/London</option><option>Asia/Kolkata</option><option>UTC</option></select></label><label>Default currency<select defaultValue=""><option value="" disabled>Choose currency</option><option>GBP (£)</option><option>INR (₹)</option><option>USD ($)</option></select></label><button type="button" className="ca-button primary" onClick={() => setToast("Settings are preview-only and have not been saved.")}>Save preferences</button></article>
                   <article className="ca-card"><div className="ca-card-heading"><div><span className="ca-eyebrow">SECURITY</span><h2>Access policies</h2></div><ShieldCheck size={20}/></div><div className="ca-setting-line"><span><b>Multi-factor authentication</b><small>Recommended for privileged accounts.</small></span><em>Planned</em></div><div className="ca-setting-line"><span><b>Payroll approval</b><small>Require approval before payroll is finalised.</small></span><em>Planned</em></div><div className="ca-setting-line"><span><b>Session timeout</b><small>Automatic inactive-session expiry.</small></span><b>30 minutes</b></div></article>
