@@ -5,7 +5,7 @@ import {
   CircleHelp, ClipboardList, Clock3, Download, Filter, GitBranch,
   LayoutDashboard, LockKeyhole, LogOut, Menu, MoreHorizontal, Network,
   Plus, Search, Settings, ShieldCheck, UserCog, UserRound, Users, Wallet, X,
-  BarChart3, MapPin, FileText, Database, Pencil
+  BarChart3, MapPin, FileText, Database, Pencil, Eye
 } from "lucide-react";
 import { supabase } from "./supabase";
 import "./AdminDashboard.css";
