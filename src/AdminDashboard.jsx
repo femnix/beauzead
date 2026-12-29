@@ -681,7 +681,7 @@ function AdminDashboard({ profile }) {
         : id === "employees"
           ? { company_id: profile?.company_id || "", status: "active" }
           : id === "jobs"
-            ? { company_id: profile?.company_id || "", status: "draft", openings: "1", employment_type: jobEmploymentTypes[0]?.code || "", workplace_type: jobWorkArrangements[0]?.code || "" }
+            ? { company_id: profile?.company_id || "", status: "draft", openings: "1", employment_type: jobEmploymentTypes[0]?.code || "", workplace_type: jobWorkArrangements[0]?.code || "", job_category_code: "" }
             : id === "departments"
               ? { company_id: profile?.company_id || "", status: "active" }
               : {}
@@ -1144,10 +1144,42 @@ function AdminDashboard({ profile }) {
 
       {modalOpen && (
         <div className="ca-modal-backdrop" onMouseDown={() => setModalOpen(false)}>
-          <section className={"ca-modal " + (active === "jobs" ? "ca-job-modal" : "")} role="dialog" aria-modal="true" aria-labelledby="ca-modal-title" onMouseDown={event => event.stopPropagation()}>
-            <div className="ca-modal-heading"><div><span className="ca-eyebrow">NEW RECORD</span><h2 id="ca-modal-title">{pageConfig[active]?.action || "Create record"}</h2><p>{active === "branches" ? "The database will assign the next Branch ID automatically." : active === "employees" ? "The database will generate and assign the Employee ID automatically." : active === "jobs" ? "Create a vacancy with company, department, location and application details." : active === "departments" ? "Create a department and assign it to an active company." : "Record creation is unavailable until secure database storage is connected."}</p></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Close dialog"><X size={19}/></button></div>
+          <section className={"ca-modal " + (active === "jobs" ? "ca-job-modal" : active === "master_data" ? "ca-master-modal" : "")} role="dialog" aria-modal="true" aria-labelledby="ca-modal-title" onMouseDown={event => event.stopPropagation()}>
+            <div className="ca-modal-heading"><div><span className="ca-eyebrow">{active === "master_data" ? "REFERENCE DATA" : "NEW RECORD"}</span><h2 id="ca-modal-title">{active === "master_data" ? (masterDataEditingKey !== null ? "Edit " : "Add ") + masterDataCatalogs[masterDataKey].label : pageConfig[active]?.action || "Create record"}</h2><p>{active === "master_data" ? "These values are shared across forms. Deactivate records instead of deleting referenced values." : active === "branches" ? "The database will assign the next Branch ID automatically." : active === "employees" ? "The database will generate and assign the Employee ID automatically." : active === "jobs" ? "Create a vacancy with company, department, location and application details." : active === "departments" ? "Create a department and assign it to an active company." : "Record creation is unavailable until secure database storage is connected."}</p></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Close dialog"><X size={19}/></button></div>
             <form onSubmit={submitRecord}>
-              {active === "branches" ? (
+              {active === "master_data" ? (
+                <div className="ca-branch-fields ca-master-data-fields">
+                  {masterDataCatalogs[masterDataKey].fields.map(field => (
+                    field.type === "checkbox" ? (
+                      <label className="ca-master-checkbox" key={field.key}>
+                        <input type="checkbox" checked={Boolean(form[field.key] ?? field.defaultValue ?? false)} onChange={event => setForm(current => ({...current,[field.key]:event.target.checked}))}/>
+                        <span>{field.label}</span>
+                      </label>
+                    ) : (
+                      <label key={field.key}>{field.label}
+                        {field.type === "select" ? (
+                          <select value={form[field.key] || ""} required={field.required} onChange={event => setForm(current => ({...current,[field.key]:event.target.value}))}>
+                            <option value="">No default currency</option>
+                            {masterDataCurrencies.map(currency => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name} ({currency.symbol})</option>)}
+                          </select>
+                        ) : field.type === "textarea" ? (
+                          <textarea rows="4" maxLength={field.maxLength} value={form[field.key] || ""} onChange={event => setForm(current => ({...current,[field.key]:event.target.value}))} placeholder={"Enter "+field.label.toLowerCase()}/>
+                        ) : (
+                          <input
+                            type={field.type === "number" || field.type === "time" ? field.type : "text"}
+                            required={field.required}
+                            maxLength={field.maxLength}
+                            disabled={masterDataEditingKey !== null && field.key === masterDataCatalogs[masterDataKey].key}
+                            value={form[field.key] ?? ""}
+                            onChange={event => setForm(current => ({...current,[field.key]:event.target.value}))}
+                            placeholder={field.placeholder || ("Enter "+field.label.toLowerCase())}
+                          />
+                        )}
+                      </label>
+                    )
+                  ))}
+                </div>
+              ) : active === "branches" ? (
                 <>
                   <div className="ca-branch-fields">
                     <label>Company<select required value={form.company_id || ""} onChange={event => setForm(current => ({...current,company_id:event.target.value}))}>
@@ -1177,6 +1209,26 @@ function AdminDashboard({ profile }) {
                     <label>Department<select value={form.department_id || ""} onChange={event => setForm(current => ({...current,department_id:event.target.value}))}>
                       <option value="">No department assigned</option>
                       {employeeDepartments.filter(department => department.company_id === form.company_id).map(department => <option key={department.id} value={department.id}>{department.name}</option>)}
+                    </select></label>
+                    <label>Country<select value={form.country_iso2 || ""} onChange={event => setForm(current => ({...current,country_iso2:event.target.value}))}>
+                      <option value="">Not specified</option>
+                      {employeeCountries.map(country => <option key={country.iso2} value={country.iso2}>{country.name} ({country.iso2}) · {country.phone_code || "No calling code"}</option>)}
+                    </select></label>
+                    <label>Employee type<select value={form.employee_type_code || ""} onChange={event => setForm(current => ({...current,employee_type_code:event.target.value}))}>
+                      <option value="">Not specified</option>
+                      {employeeTypes.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
+                    </select></label>
+                    <label>Work shift<select value={form.work_shift_code || ""} onChange={event => setForm(current => ({...current,work_shift_code:event.target.value}))}>
+                      <option value="">Not specified</option>
+                      {employeeShifts.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
+                    </select></label>
+                    <label>Education level<select value={form.education_level_code || ""} onChange={event => setForm(current => ({...current,education_level_code:event.target.value}))}>
+                      <option value="">Not specified</option>
+                      {employeeEducationLevels.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
+                    </select></label>
+                    <label>Marital status<select value={form.marital_status_code || ""} onChange={event => setForm(current => ({...current,marital_status_code:event.target.value}))}>
+                      <option value="">Not specified</option>
+                      {employeeMaritalStatuses.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
                     </select></label>
                     <label>Status<select required value={form.status || "active"} onChange={event => setForm(current => ({...current,status:event.target.value}))}>
                       <option value="active">Active</option>
@@ -1214,6 +1266,10 @@ function AdminDashboard({ profile }) {
                     {jobDepartments.filter(department => department.company_id === form.company_id).map(department => <option key={department.id} value={department.id}>{department.name}</option>)}
                   </select></label>
                   <label>Job location<input required maxLength={160} value={form.location || ""} onChange={event => setForm(current => ({...current,location:event.target.value}))} placeholder="e.g. London, United Kingdom"/></label>
+                  <label>Job category<select value={form.job_category_code || ""} onChange={event => setForm(current => ({...current,job_category_code:event.target.value}))}>
+                    <option value="">Not specified</option>
+                    {jobCategories.map(option => <option key={option.code} value={option.code}>{option.name}</option>)}
+                  </select></label>
                   <label>Employment type<select required value={form.employment_type || ""} onChange={event => setForm(current => ({...current,employment_type:event.target.value}))}>
                     <option value="" disabled>Select employment type</option>
                     {jobEmploymentTypes.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
@@ -1227,7 +1283,8 @@ function AdminDashboard({ profile }) {
                   <label>Minimum salary (optional)<input type="number" min="0" step="0.01" value={form.salary_min ?? ""} onChange={event => setForm(current => ({...current,salary_min:event.target.value}))} placeholder="e.g. 30000"/></label>
                   <label>Maximum salary (optional)<input type="number" min="0" step="0.01" value={form.salary_max ?? ""} onChange={event => setForm(current => ({...current,salary_max:event.target.value}))} placeholder="e.g. 45000"/></label>
                   <label>Salary currency<select value={form.currency_code || ""} onChange={event => setForm(current => ({...current,currency_code:event.target.value}))}>
-                    <option value="">Not specified</option><option value="GBP">GBP (£)</option><option value="USD">USD ($)</option><option value="INR">INR (₹)</option><option value="EUR">EUR (€)</option>
+                    <option value="">Select currency</option>
+                    {jobCurrencies.map(currency => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name} ({currency.symbol})</option>)}
                   </select></label>
                   <label>Listing status<select required value={form.status || "draft"} onChange={event => setForm(current => ({...current,status:event.target.value}))}>
                     <option value="draft">Save as draft</option><option value="open">Publish job</option>
@@ -1240,8 +1297,8 @@ function AdminDashboard({ profile }) {
               )}
               <div className="ca-modal-actions">
                 <button type="button" className="ca-button secondary" onClick={() => setModalOpen(false)}>Cancel</button>
-                <button type="submit" className="ca-button primary" disabled={(active === "branches" && branchSaving) || (active === "employees" && employeeSaving) || (active === "jobs" && jobSaving) || (active === "departments" && departmentSaving)}>
-                  <Plus size={16}/>{active === "branches" ? (branchSaving ? "Creating..." : "Create branch") : active === "employees" ? (employeeSaving ? "Creating..." : "Create employee") : active === "jobs" ? (jobSaving ? "Saving..." : form.status === "open" ? "Publish job" : "Save job draft") : active === "departments" ? (departmentSaving ? "Creating..." : "Create department") : "Continue"}
+                <button type="submit" className="ca-button primary" disabled={(active === "branches" && branchSaving) || (active === "employees" && employeeSaving) || (active === "jobs" && jobSaving) || (active === "departments" && departmentSaving) || (active === "master_data" && masterDataSaving)}>
+                  <Plus size={16}/>{active === "branches" ? (branchSaving ? "Creating..." : "Create branch") : active === "employees" ? (employeeSaving ? "Creating..." : "Create employee") : active === "jobs" ? (jobSaving ? "Saving..." : form.status === "open" ? "Publish job" : "Save job draft") : active === "departments" ? (departmentSaving ? "Creating..." : "Create department") : active === "master_data" ? (masterDataSaving ? "Saving..." : masterDataEditingKey !== null ? "Save changes" : "Create record") : "Continue"}
                 </button>
               </div>
             </form>
