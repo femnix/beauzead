@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import AdminDashboard from "./AdminDashboard.jsx";
+import EmployeeOnboarding from "./EmployeeOnboarding.jsx";
 import AdminRoute from "./AdminRoute.jsx";
 import AdminSetup from "./AdminSetup.jsx";
 import { supabase } from "./supabase";
@@ -904,7 +905,7 @@ function AnimatedRoutes() {
   }
 
   return <AnimatePresence mode="wait"><motion.main key={location.pathname} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-7}} transition={{duration:.24}}><Routes location={location}>
-    <Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/businesses" element={<Businesses/>}/><Route path="/businesses/:slug" element={<BusinessDetail/>}/><Route path="/vision" element={<Vision/>}/><Route path="/careers" element={<Careers/>}/><Route path="/careers/:jobId/apply" element={<JobApplication/>}/><Route path="/careers/:jobId" element={<JobDetails/>}/><Route path="/admin/setup" element={<AdminSetup/>}/><Route path="/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employee/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employer/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/admin/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/news" element={<News/>}/><Route path="/contact" element={<Contact/>}/><Route path="/legal" element={<Legal/>}/><Route path="/privacy" element={<Privacy/>}/><Route path="*" element={<NotFound/>}/>
+    <Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/businesses" element={<Businesses/>}/><Route path="/businesses/:slug" element={<BusinessDetail/>}/><Route path="/vision" element={<Vision/>}/><Route path="/careers" element={<Careers/>}/><Route path="/careers/onboarding/:token" element={<EmployeeOnboarding/>}/><Route path="/careers/:jobId/apply" element={<JobApplication/>}/><Route path="/careers/:jobId" element={<JobDetails/>}/><Route path="/admin/setup" element={<AdminSetup/>}/><Route path="/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employee/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employer/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/admin/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/news" element={<News/>}/><Route path="/contact" element={<Contact/>}/><Route path="/legal" element={<Legal/>}/><Route path="/privacy" element={<Privacy/>}/><Route path="*" element={<NotFound/>}/>
   </Routes></motion.main></AnimatePresence>;
 }
 
