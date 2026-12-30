@@ -156,6 +156,22 @@ export default function AdminHiringPanel({ applicant, onMessage, onEmployeeCreat
     }
   };
 
+
+  const markOfferAccepted = async () => {
+    if (!window.confirm("Have you received the candidate's written acceptance by email? Only confirm after receiving it.")) return;
+    setBusy("accept");
+    setError("");
+    try {
+      await invokeHiring("record_acceptance");
+      onMessage("Candidate offer acceptance recorded.");
+      await load();
+    } catch (e) {
+      setError(e?.message || "Could not record offer acceptance.");
+    } finally {
+      setBusy("");
+    }
+  };
+
   const requestDocuments = async () => {
     setBusy("documents");
     setError("");
@@ -223,10 +239,12 @@ export default function AdminHiringPanel({ applicant, onMessage, onEmployeeCreat
                 <label>Offer valid until<input type="date" name="offer_valid_until" value={offerForm.offer_valid_until} onChange={updateForm}/></label>
               </div>
               {offer?.email_last_error && <p className="ca-hiring-error">{offer.email_last_error}</p>}
-              <div className="ca-hiring-actions"><HiringAction onClick={sendOffer} disabled={Boolean(busy) || !branches.length || !currencies.length}>{busy === "offer" ? <LoaderCircle size={14}/> : <Mail size={14}/>} {offer?.offer_status === "sent" ? "Save & resend offer" : "Generate PDF & send offer"}</HiringAction></div>
+              {offer?.offer_status === "accepted" && <p className="ca-hiring-accepted"><CheckCircle2 size={14}/> Candidate acceptance has been recorded by HR.</p>}
+              {offer?.offer_status !== "accepted" && <div className="ca-hiring-actions"><HiringAction onClick={sendOffer} disabled={Boolean(busy) || !branches.length || !currencies.length}>{busy === "offer" ? <LoaderCircle size={14}/> : <Mail size={14}/>} {offer?.offer_status === "sent" ? "Save & resend offer" : "Generate PDF & send offer"}</HiringAction></div>}
+              {offer?.offer_status === "sent" && <div className="ca-hiring-actions"><HiringAction secondary onClick={markOfferAccepted} disabled={Boolean(busy)}>{busy === "accept" ? <LoaderCircle size={14}/> : <CheckCircle2 size={14}/>} Mark offer accepted</HiringAction></div>}
             </>
           )}
-          {offer?.offer_status === "sent" && (
+          {["sent", "accepted"].includes(offer?.offer_status) && (
             <div className="ca-hiring-docs">
               <div className="ca-hiring-subhead"><FileCheck2 size={15}/><b>Request certificates & documents</b>{documentRequest?.email_sent_at && <span>Sent {new Date(documentRequest.email_sent_at).toLocaleDateString()}</span>}</div>
               <p>Select the documents you need. The candidate receives a private upload link by email; no account is required.</p>
@@ -243,9 +261,9 @@ export default function AdminHiringPanel({ applicant, onMessage, onEmployeeCreat
               </div>
             </div>
           )}
-          {!employee && offer?.offer_status === "sent" && (
+          {!employee && offer?.offer_status === "accepted" && (
             <div className="ca-hiring-finalize">
-              <p><b>Employee ID assignment</b><br/>Create the employee record after the candidate accepts the offer and document checks are complete. The database generates the permanent ID automatically.</p>
+              <p><b>Employee ID assignment</b><br/>Create the employee record after the candidate has accepted the offer and HR has checked the submitted documents. The database generates the permanent ID automatically.</p>
               <HiringAction onClick={createEmployee} disabled={Boolean(busy)}>{busy === "employee" ? <LoaderCircle size={14}/> : <UserPlus size={14}/>} Create employee record & assign ID</HiringAction>
             </div>
           )}
