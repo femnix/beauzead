@@ -185,6 +185,7 @@ Deno.serve(async (request: Request) => {
     }
 
     if (action === "record_acceptance") {
+      if (applicant.status !== "hired") return respond({ error: "Only hired applicants can proceed with an offer." }, 409, h);
       const { data: offer } = await admin.from("employee_offers").select("id,offer_status").eq("application_id", applicant.id).maybeSingle();
       if (!offer || offer.offer_status !== "sent") return respond({ error: "Only a sent offer can be marked as accepted." }, 409, h);
       const { error: acceptanceError } = await admin.from("employee_offers").update({
@@ -195,6 +196,7 @@ Deno.serve(async (request: Request) => {
     }
 
     if (action === "request_documents") {
+      if (applicant.status !== "hired") return respond({ error: "Only hired applicants can proceed with onboarding." }, 409, h);
       const { data: offer } = await admin.from("employee_offers").select("id,offer_status").eq("application_id", applicant.id).maybeSingle();
       if (!offer || !["sent", "accepted"].includes(offer.offer_status)) return respond({ error: "Send the offer letter before requesting documents." }, 409, h);
       const docs = Array.isArray(body.requestedDocuments)
