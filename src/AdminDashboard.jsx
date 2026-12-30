@@ -1110,7 +1110,7 @@ function AdminDashboard({ profile }) {
       setToast(error?.message || "Could not load applicant details.");
       return;
     }
-    setSelectedApplicant({ ...data, emailLogs: emailLogs || [] });
+    setSelectedApplicant({ ...data, persistedStatus: data.status, emailLogs: emailLogs || [] });
   };
 
   const downloadApplicantCv = async () => {
@@ -1169,7 +1169,7 @@ function AdminDashboard({ profile }) {
           .eq("application_id", selectedApplicant.id).order("created_at", { ascending: false }).limit(10),
       ]);
 
-      if (refreshed) setSelectedApplicant(current => ({ ...current, ...refreshed, emailLogs: emailLogs || [] }));
+      if (refreshed) setSelectedApplicant(current => ({ ...current, ...refreshed, persistedStatus: refreshed.status, emailLogs: emailLogs || [] }));
       setApplicantsRefresh(value => value + 1);
       setToast(data.emailSent === true
         ? "Applicant review saved and status update email sent."
@@ -1688,7 +1688,7 @@ function AdminDashboard({ profile }) {
                 </div>
               )}
             </section>
-            {selectedApplicant.status === "hired" && (
+            {selectedApplicant.status === "hired" && selectedApplicant.persistedStatus === "hired" && (
               <AdminHiringPanel
                 applicant={selectedApplicant}
                 onMessage={message => {
@@ -1697,6 +1697,9 @@ function AdminDashboard({ profile }) {
                 }}
                 onEmployeeCreated={() => setApplicantsRefresh(value => value + 1)}
               />
+            )}
+            {selectedApplicant.status === "hired" && selectedApplicant.persistedStatus !== "hired" && (
+              <div className="ca-applicant-email-panel"><p>Save the application status as Hired to unlock offer and onboarding actions.</p></div>
             )}
             <div className="ca-applicant-review-fields">
               <label>Application status
