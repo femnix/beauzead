@@ -27,6 +27,19 @@ async function hashToken(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
 }
+
+function hasPrefix(bytes: Uint8Array, expected: number[]) {
+  return expected.every((value, index) => bytes[index] === value);
+}
+function validSignature(type: string, bytes: Uint8Array) {
+  if (type === "application/pdf") return new TextDecoder().decode(bytes.subarray(0, 5)) === "%PDF-";
+  if (type === "application/msword") return hasPrefix(bytes, [0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1]);
+  if (type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") return hasPrefix(bytes, [0x50,0x4b,0x03,0x04]);
+  if (type === "image/jpeg") return hasPrefix(bytes, [0xff,0xd8,0xff]);
+  if (type === "image/png") return hasPrefix(bytes, [0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]);
+  return false;
+}
+
 function safeName(name: string) {
   const leaf = name.split(/[\\/]/).pop() || "document";
   return leaf.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 150) || "document";
@@ -98,6 +111,7 @@ Deno.serve(async (request: Request) => {
       const fileName = safeName(file.name);
       const path = docRequest.company_id + "/" + docRequest.application_id + "/" + crypto.randomUUID() + "-" + fileName;
       const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!validSignature(file.type, bytes)) return respond({ error: "The file content does not match its declared type. Please choose a valid document." }, 400, h);
       const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, bytes, {
         contentType: file.type, upsert: false, cacheControl: "0",
       });
