@@ -184,9 +184,19 @@ Deno.serve(async (request: Request) => {
       }
     }
 
+    if (action === "record_acceptance") {
+      const { data: offer } = await admin.from("employee_offers").select("id,offer_status").eq("application_id", applicant.id).maybeSingle();
+      if (!offer || offer.offer_status !== "sent") return respond({ error: "Only a sent offer can be marked as accepted." }, 409, h);
+      const { error: acceptanceError } = await admin.from("employee_offers").update({
+        offer_status: "accepted", updated_at: new Date().toISOString(),
+      }).eq("id", offer.id);
+      if (acceptanceError) throw acceptanceError;
+      return respond({ success: true, message: "Offer acceptance recorded by HR." }, 200, h);
+    }
+
     if (action === "request_documents") {
       const { data: offer } = await admin.from("employee_offers").select("id,offer_status").eq("application_id", applicant.id).maybeSingle();
-      if (!offer || offer.offer_status !== "sent") return respond({ error: "Send the offer letter before requesting documents." }, 409, h);
+      if (!offer || !["sent", "accepted"].includes(offer.offer_status)) return respond({ error: "Send the offer letter before requesting documents." }, 409, h);
       const docs = Array.isArray(body.requestedDocuments)
         ? [...new Set(body.requestedDocuments.map((v: unknown) => String(v).trim()).filter((v: string) => v.length >= 2 && v.length <= 120))]
         : [];
@@ -223,6 +233,12 @@ Deno.serve(async (request: Request) => {
       }
       const { data: offer } = await admin.from("employee_offers").select("*").eq("application_id", applicant.id).maybeSingle();
       if (!offer || offer.offer_status !== "sent") return respond({ error: "Send the offer letter before creating the employee record." }, 409, h);
+      const { data: existingByOffer } = await admin.from("employees").select("id,employee_code").eq("employee_offer_id", offer.id).maybeSingle();
+      if (existingByOffer) {
+        const { error: relinkError } = await admin.from("job_applications").update({ employee_id: existingByOffer.id }).eq("id", applicant.id);
+        if (relinkError) throw relinkError;
+        return respond({ success: true, employeeId: existingByOffer.id, employeeCode: existingByOffer.employee_code, alreadyCreated: true }, 200, h);
+      }
       const { data: branch } = await admin.from("branches").select("country_iso2").eq("id", offer.branch_id).maybeSingle();
       const { data: employee, error: employeeError } = await admin.from("employees").insert({
         full_name: applicant.full_name, email: applicant.email, phone: applicant.phone, company_id: offer.company_id,
