@@ -232,7 +232,7 @@ Deno.serve(async (request: Request) => {
         return respond({ success: true, employeeId: existing?.id, employeeCode: existing?.employee_code, alreadyCreated: true }, 200, h);
       }
       const { data: offer } = await admin.from("employee_offers").select("*").eq("application_id", applicant.id).maybeSingle();
-      if (!offer || offer.offer_status !== "sent") return respond({ error: "Send the offer letter before creating the employee record." }, 409, h);
+      if (!offer || offer.offer_status !== "accepted") return respond({ error: "Record the candidate acceptance before creating the employee record." }, 409, h);
       const { data: existingByOffer } = await admin.from("employees").select("id,employee_code").eq("employee_offer_id", offer.id).maybeSingle();
       if (existingByOffer) {
         const { error: relinkError } = await admin.from("job_applications").update({ employee_id: existingByOffer.id }).eq("id", applicant.id);
