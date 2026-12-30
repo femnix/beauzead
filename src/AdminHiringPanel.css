@@ -32,3 +32,5 @@
 .ca-hiring-employee b{font-size:10px}.ca-hiring-employee strong{font-size:16px;color:#2f5e3a;letter-spacing:.5px}.ca-hiring-employee small{font-size:9px;color:#6f826f}
 .ca-hiring-error{display:block;margin:9px 0;padding:9px;background:#fff0ed;color:#a34b3c;font-size:9px;line-height:1.5}
 @media(max-width:560px){.ca-hiring-fields,.ca-hiring-checklist{grid-template-columns:minmax(0,1fr)}.ca-hiring-actions{justify-content:stretch}.ca-hiring-action{width:100%}}
+
+.ca-hiring-accepted{display:flex;align-items:center;gap:7px;margin:12px 0 0;color:#477451;font-size:9px;font-weight:700}
