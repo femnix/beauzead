@@ -9,6 +9,7 @@ import {
   BarChart3, MapPin, FileText, Database, Pencil, Eye
 } from "lucide-react";
 import { supabase } from "./supabase";
+import AdminHiringPanel from "./AdminHiringPanel.jsx";
 import "./AdminDashboard.css";
 
 const navGroups = [
@@ -1093,7 +1094,7 @@ function AdminDashboard({ profile }) {
     const [{ data, error }, { data: emailLogs }] = await Promise.all([
       supabase
         .from("job_applications")
-        .select("id,job_id,full_name,email,phone,cv_path,cv_file_name,cv_content_type,cv_size_bytes,status,internal_notes,created_at,reviewed_at,status_email_status,status_email_for,status_email_sent_at,status_email_last_error,job:jobs!job_applications_job_id_fkey(title,company_id,company:companies(name),department:departments(name))")
+        .select("id,job_id,full_name,email,phone,cv_path,cv_file_name,cv_content_type,cv_size_bytes,status,internal_notes,employee_id,created_at,reviewed_at,status_email_status,status_email_for,status_email_sent_at,status_email_last_error,job:jobs!job_applications_job_id_fkey(title,company_id,department_id,company:companies(name),department:departments(name))")
         .eq("id", applicantId)
         .maybeSingle(),
       supabase
@@ -1687,6 +1688,16 @@ function AdminDashboard({ profile }) {
                 </div>
               )}
             </section>
+            {selectedApplicant.status === "hired" && (
+              <AdminHiringPanel
+                applicant={selectedApplicant}
+                onMessage={message => {
+                  setToast(message);
+                  window.setTimeout(() => setToast(""), 6000);
+                }}
+                onEmployeeCreated={() => setApplicantsRefresh(value => value + 1)}
+              />
+            )}
             <div className="ca-applicant-review-fields">
               <label>Application status
                 <select value={selectedApplicant.status} onChange={event => setSelectedApplicant(current => ({...current,status:event.target.value}))}>
