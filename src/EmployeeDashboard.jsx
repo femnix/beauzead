@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, CircleUserRound, Clock3, LogOut, Menu, ShieldCheck, X, ArrowRight, CalendarPlus, Wallet, RefreshCw, CheckCircle2, AlertCircle } from "lucide-react";
 import { supabase } from "./supabase";
 import "./EmployeeDashboard.css";
@@ -20,6 +20,7 @@ const errorText = (error, fallback) => error?.message || fallback;
 export default function EmployeeDashboard({ profile }) {
   const [employee, setEmployee] = useState(null);
   const [attendance, setAttendance] = useState([]);
+  const [openAttendance, setOpenAttendance] = useState(null);
   const [leaveTypes, setLeaveTypes] = useState([]);
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [salary, setSalary] = useState(null);
@@ -34,9 +35,10 @@ export default function EmployeeDashboard({ profile }) {
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    const [employeeResult, attendanceResult, typesResult, leaveResult, salaryResult] = await Promise.all([
+    const [employeeResult, attendanceResult, openAttendanceResult, typesResult, leaveResult, salaryResult] = await Promise.all([
       supabase.from("employees").select("id,employee_code,full_name,email,phone,job_title,joining_date,compensation_amount,compensation_currency,compensation_frequency,status,company_id,branch_id,department_id,company:companies(name),branch:branches(name)").eq("id",profile.employee_id).maybeSingle(),
       supabase.from("attendance_records").select("id,attendance_date,clock_in_at,clock_out_at,worked_seconds").eq("employee_id",profile.employee_id).order("attendance_date",{ascending:false}).limit(45),
+      supabase.from("attendance_records").select("id,attendance_date,clock_in_at,clock_out_at,worked_seconds").eq("employee_id",profile.employee_id).is("clock_out_at",null).order("clock_in_at",{ascending:false}).limit(1),
       supabase.from("leave_types").select("code,name,description").eq("is_active",true).order("sort_order").order("name"),
       supabase.from("leave_requests").select("id,leave_type_code,start_date,end_date,reason,status,reviewer_note,created_at,leave_type:leave_types(name)").eq("employee_id",profile.employee_id).order("created_at",{ascending:false}).limit(50),
       supabase.rpc("get_my_salary_estimate"),
@@ -47,6 +49,8 @@ export default function EmployeeDashboard({ profile }) {
       setEmployee(employeeResult.data);
       if (attendanceResult.error) setError(errorText(attendanceResult.error,"Attendance history could not be loaded."));
       else setAttendance(attendanceResult.data || []);
+      if (openAttendanceResult.error) setError(errorText(openAttendanceResult.error,"Open attendance session could not be checked."));
+      else setOpenAttendance(openAttendanceResult.data?.[0] || null);
       if (typesResult.error) setError(errorText(typesResult.error,"Leave types could not be loaded."));
       else setLeaveTypes(typesResult.data || []);
       if (leaveResult.error) setError(errorText(leaveResult.error,"Leave requests could not be loaded."));
@@ -59,7 +63,7 @@ export default function EmployeeDashboard({ profile }) {
 
   useEffect(()=>{let active=true;load().catch(e=>{if(active){setError(e?.message||"Could not load employee workspace.");setLoading(false);}});return()=>{active=false;};},[load]);
 
-  const openSession = useMemo(()=>attendance.find(row=>!row.clock_out_at)||null,[attendance]);
+  const openSession = openAttendance;
   const completedToday = useMemo(()=>attendance.some(row=>row.attendance_date===new Date().toISOString().slice(0,10)&&row.clock_out_at),[attendance]);
   const signOut = async()=>{await supabase.auth.signOut();window.location.assign("/sign-in");};
 
