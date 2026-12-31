@@ -65,7 +65,7 @@ export default function EmployeeDashboard({ profile }) {
     } finally {
       setLoading(false);
     }
-
+  },[profile.employee_id]);
 
   useEffect(()=>{let active=true;load().catch(e=>{if(active){setError(e?.message||"Could not load employee workspace.");setLoading(false);}});return()=>{active=false;};},[load]);
 
