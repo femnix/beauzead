@@ -29,3 +29,16 @@
 .onboarding-state h1{margin:5px 0 0;color:#24231f;font-size:24px}.onboarding-state a{margin-top:10px;color:#8c6b38;font-size:12px;text-decoration:underline}
 .spin{animation:onboarding-spin 1s linear infinite}@keyframes onboarding-spin{to{transform:rotate(360deg)}}
 @media(max-width:560px){.onboarding-page{padding:20px 14px 40px}.onboarding-intro{padding:32px 0 22px}.onboarding-documents{padding:16px}.onboarding-document{flex-wrap:wrap}.onboarding-upload-button{margin-left:52px;width:calc(100% - 52px)}}
+
+
+@media (max-width: 480px) {
+  .onboarding-page { padding-inline: 12px; }
+  .onboarding-brand { align-items: flex-start; flex-direction: column; gap: 7px; padding-bottom: 18px; }
+  .onboarding-brand span { font-size: 19px; }
+  .onboarding-documents { min-width: 0; padding: 13px; }
+  .onboarding-section-head { align-items: flex-start; flex-direction: column; gap: 7px; }
+  .onboarding-document { align-items: flex-start; gap: 10px; }
+  .onboarding-document-main { overflow-wrap: anywhere; }
+  .onboarding-upload-button { min-width: 0; width: 100%; margin-left: 48px; }
+  .onboarding-security { padding: 10px; }
+}
