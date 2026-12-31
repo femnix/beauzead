@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { supabase } from "./supabase";
 import AdminHiringPanel from "./AdminHiringPanel.jsx";
+import AdminAttendanceLeave from "./AdminAttendanceLeave.jsx";
+import AdminPayrollPanel from "./AdminPayrollPanel.jsx";
 import "./AdminDashboard.css";
 
 const navGroups = [
@@ -1399,7 +1401,11 @@ function AdminDashboard({ profile }) {
           ) : (
             <>
 
-              {active === "applicants" ? (
+              {active === "attendance" ? (
+                <AdminAttendanceLeave profile={profile}/>
+              ) : active === "payroll" ? (
+                <AdminPayrollPanel profile={profile}/>
+              ) : active === "applicants" ? (
                 <section className="ca-table-card">
                   <div className="ca-table-toolbar">
                     <div className="ca-table-context">
