@@ -27,7 +27,7 @@ export default function AdminAttendanceLeave({profile}){
    setAttendance(a.data||[]);setLeaves(l.data||[]);
   }catch(e){setError(e?.message||"Could not load people operations.");}
   finally{setLoading(false);}
-
+ },[]);
  useEffect(()=>{load();},[load]);
  const review=async(row,status)=>{
   setBusy(row.id);setNotice("");setError("");
