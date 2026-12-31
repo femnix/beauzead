@@ -977,7 +977,7 @@ function AnimatedRoutes() {
 
 function AppLayout() {
   const location = useLocation();
-  const isAdminArea = location.pathname.startsWith("/admin/") || location.pathname.startsWith("/employer/");
+  const isAdminArea = location.pathname.startsWith("/admin/") || location.pathname.startsWith("/employer/") || location.pathname.startsWith("/employee/");
   return <>{!isAdminArea && <Header/>}<AnimatedRoutes/>{!isAdminArea && <Footer/>}</>;
 }
 
