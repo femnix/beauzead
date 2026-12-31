@@ -308,7 +308,7 @@ function BusinessDetail() {
       <div className="company-facts">
         <div><small>ESTABLISHED</small><b>{business.profile.founded}</b><span>{business.profile.foundedLocation}</span></div>
         <div><small>GLOBAL PRESENCE</small><b>India & United Kingdom</b><span>{business.profile.expansion}</span></div>
-        <div><small>CONTACT</small><b><a href={`mailto:${business.profile.email}`}>{business.profile.email}</a></b><span><a href={`tel:${business.profile.phone.replace(/[^+\\d]/g, "")}`}>{business.profile.phone}</a></span></div>
+        <div><small>CONTACT</small><b><a href={`mailto:${business.profile.email}`}>{business.profile.email}</a></b><span><a href={`tel:${business.profile.phone.replace(/[^+\d]/g, "")}`}>{business.profile.phone}</a></span></div>
       </div>
       <div className="company-profile-block"><h3>Our mission</h3><p>{business.profile.mission}</p></div>
       <div className="company-profile-block"><h3>Services</h3><div className="company-service-grid">{business.profile.serviceLines.map(([name, description]) => <article key={name}><h4>{name}</h4><p>{description}</p></article>)}</div></div>
