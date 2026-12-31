@@ -1,68 +1,144 @@
-import { useEffect, useState } from "react";
-import { CalendarDays, CircleUserRound, Clock3, LogOut, Menu, ShieldCheck, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CalendarDays, CircleUserRound, Clock3, LogOut, Menu, ShieldCheck, X, ArrowRight, CalendarPlus, Wallet, RefreshCw, CheckCircle2, AlertCircle } from "lucide-react";
 import { supabase } from "./supabase";
 import "./EmployeeDashboard.css";
 
 const money = (amount, currency) => {
-  if (amount == null) return "Not set";
+  if (amount == null) return "—";
   try { return new Intl.NumberFormat(undefined, { style: "currency", currency: currency || "USD", maximumFractionDigits: 2 }).format(Number(amount)); }
   catch { return (currency || "") + " " + Number(amount).toLocaleString(); }
 };
+const dateLabel = value => value ? new Date(value + (value.length === 10 ? "T00:00:00" : "")).toLocaleDateString(undefined,{day:"2-digit",month:"short",year:"numeric"}) : "—";
+const timeLabel = value => value ? new Date(value).toLocaleString(undefined,{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}) : "—";
+const durationLabel = seconds => {
+  if (seconds == null) return "In progress";
+  const mins = Math.max(0, Math.floor(Number(seconds) / 60));
+  return Math.floor(mins / 60) + "h " + String(mins % 60).padStart(2,"0") + "m";
+};
+const errorText = (error, fallback) => error?.message || fallback;
 
 export default function EmployeeDashboard({ profile }) {
   const [employee, setEmployee] = useState(null);
+  const [attendance, setAttendance] = useState([]);
+  const [leaveTypes, setLeaveTypes] = useState([]);
+  const [leaveRequests, setLeaveRequests] = useState([]);
+  const [salary, setSalary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [section, setSection] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const [leaveForm, setLeaveForm] = useState({ leave_type_code:"",start_date:"",end_date:"",reason:"" });
+  const [leaveSaving, setLeaveSaving] = useState(false);
 
-  useEffect(() => {
-    let current = true;
-    const load = async () => {
-      setLoading(true); setError("");
-      const { data, error: loadError } = await supabase.from("employees")
-        .select("id,employee_code,full_name,email,phone,job_title,joining_date,compensation_amount,compensation_currency,compensation_frequency,status,company_id,branch_id,department_id,company:companies(name),branch:branches(name)")
-        .eq("id", profile.employee_id).maybeSingle();
-      if (!current) return;
-      if (loadError || !data) setError(loadError?.message || "Your employee record could not be found.");
-      else setEmployee(data);
-      setLoading(false);
-    };
-    load();
-    return () => { current = false; };
-  }, [profile.employee_id]);
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    const [employeeResult, attendanceResult, typesResult, leaveResult, salaryResult] = await Promise.all([
+      supabase.from("employees").select("id,employee_code,full_name,email,phone,job_title,joining_date,compensation_amount,compensation_currency,compensation_frequency,status,company_id,branch_id,department_id,company:companies(name),branch:branches(name)").eq("id",profile.employee_id).maybeSingle(),
+      supabase.from("attendance_records").select("id,attendance_date,clock_in_at,clock_out_at,worked_seconds").eq("employee_id",profile.employee_id).order("attendance_date",{ascending:false}).limit(45),
+      supabase.from("leave_types").select("code,name,description").eq("is_active",true).order("sort_order").order("name"),
+      supabase.from("leave_requests").select("id,leave_type_code,start_date,end_date,reason,status,reviewer_note,created_at,leave_type:leave_types(name)").eq("employee_id",profile.employee_id).order("created_at",{ascending:false}).limit(50),
+      supabase.rpc("get_my_salary_estimate"),
+    ]);
+    if (employeeResult.error || !employeeResult.data) {
+      setError(errorText(employeeResult.error,"Your employee record could not be found."));
+    } else {
+      setEmployee(employeeResult.data);
+      if (attendanceResult.error) setError(errorText(attendanceResult.error,"Attendance history could not be loaded."));
+      else setAttendance(attendanceResult.data || []);
+      if (typesResult.error) setError(errorText(typesResult.error,"Leave types could not be loaded."));
+      else setLeaveTypes(typesResult.data || []);
+      if (leaveResult.error) setError(errorText(leaveResult.error,"Leave requests could not be loaded."));
+      else setLeaveRequests(leaveResult.data || []);
+      if (salaryResult.error) setError(errorText(salaryResult.error,"Salary calculation could not be loaded."));
+      else setSalary(Array.isArray(salaryResult.data) ? salaryResult.data[0] || null : salaryResult.data || null);
+    }
+    setLoading(false);
+  },[profile.employee_id]);
 
-  const signOut = async () => { await supabase.auth.signOut(); window.location.assign("/sign-in"); };
-  const nav = [{ id: "overview", label: "Overview", icon: Clock3 }, { id: "profile", label: "My profile", icon: CircleUserRound }];
+  useEffect(()=>{let active=true;load().catch(e=>{if(active){setError(e?.message||"Could not load employee workspace.");setLoading(false);}});return()=>{active=false;};},[load]);
+
+  const openSession = useMemo(()=>attendance.find(row=>!row.clock_out_at)||null,[attendance]);
+  const completedToday = useMemo(()=>attendance.some(row=>row.attendance_date===new Date().toISOString().slice(0,10)&&row.clock_out_at),[attendance]);
+  const signOut = async()=>{await supabase.auth.signOut();window.location.assign("/sign-in");};
+
+  const markAttendance = async action => {
+    setBusy(true);setNotice(null);
+    try {
+      const {data,error:rpcError}=await supabase.rpc(action==="start"?"mark_my_attendance_start":"mark_my_attendance_end");
+      if(rpcError) throw rpcError;
+      setNotice({type:"success",text:action==="start"?"Clock-in recorded using the secure server timestamp.":"Clock-out recorded using the secure server timestamp."});
+      await load();
+    } catch(e) {setNotice({type:"error",text:errorText(e,"Attendance could not be saved.")});}
+    finally {setBusy(false);}
+  };
+
+  const submitLeave = async event => {
+    event.preventDefault();setNotice(null);
+    if(!leaveForm.leave_type_code||!leaveForm.start_date||!leaveForm.end_date||leaveForm.end_date<leaveForm.start_date||leaveForm.reason.trim().length<10){
+      setNotice({type:"error",text:"Choose a leave type, valid dates and provide a reason of at least 10 characters."});return;
+    }
+    setLeaveSaving(true);
+    try {
+      const {error:insertError}=await supabase.from("leave_requests").insert({
+        employee_id:profile.employee_id,leave_type_code:leaveForm.leave_type_code,
+        start_date:leaveForm.start_date,end_date:leaveForm.end_date,reason:leaveForm.reason.trim()
+      });
+      if(insertError) throw insertError;
+      setLeaveForm({leave_type_code:"",start_date:"",end_date:"",reason:""});
+      setNotice({type:"success",text:"Your leave request has been submitted to HR."});
+      await load();
+    } catch(e) {setNotice({type:"error",text:errorText(e,"Leave request could not be submitted.")});}
+    finally {setLeaveSaving(false);}
+  };
+
+  const nav=[
+    {id:"overview",label:"Overview",icon:Clock3},
+    {id:"attendance",label:"Attendance",icon:CalendarDays},
+    {id:"leave",label:"Leave requests",icon:CalendarPlus},
+    {id:"profile",label:"My profile",icon:CircleUserRound}
+  ];
 
   return (
     <div className="employee-dashboard">
-      <aside className={sidebarOpen ? "employee-sidebar is-open" : "employee-sidebar"}>
+      <aside className={sidebarOpen?"employee-sidebar is-open":"employee-sidebar"}>
         <div className="employee-brand"><img src="/beauzead-wordmark.png" alt="BEAUZEAD"/><span>EMPLOYEE PORTAL</span></div>
         <div className="employee-nav-label">WORKSPACE</div>
-        <nav>{nav.map(item => {const Icon=item.icon;return <button key={item.id} className={section===item.id?"active":""} onClick={()=>{setSection(item.id);setSidebarOpen(false);}}><Icon size={17}/>{item.label}</button>;})}</nav>
+        <nav>{nav.map(item=>{const Icon=item.icon;return <button key={item.id} className={section===item.id?"active":""} onClick={()=>{setSection(item.id);setSidebarOpen(false);setNotice(null);}}><Icon size={17}/>{item.label}</button>;})}</nav>
         <div className="employee-sidebar-bottom"><div className="employee-secure"><ShieldCheck size={16}/><span>Secure employee access</span></div><button className="employee-logout" onClick={signOut}><LogOut size={16}/>Sign out</button></div>
       </aside>
-      {sidebarOpen && <button className="employee-sidebar-scrim" aria-label="Close navigation" onClick={()=>setSidebarOpen(false)}/>}
+      {sidebarOpen&&<button className="employee-sidebar-scrim" aria-label="Close navigation" onClick={()=>setSidebarOpen(false)}/>}
       <main className="employee-main">
         <header className="employee-topbar"><button className="employee-menu-button" onClick={()=>setSidebarOpen(value=>!value)} aria-label="Toggle navigation">{sidebarOpen?<X size={20}/>:<Menu size={20}/>}</button><div><span>BEAUZEAD LTD</span><b>Employee workspace</b></div><button className="employee-top-signout" onClick={signOut}><LogOut size={15}/>Sign out</button></header>
         <div className="employee-content">
-          <div className="employee-welcome"><div><span className="employee-eyebrow">EMPLOYEE PORTAL</span><h1>{section==="profile"?"My profile":("Welcome, "+(profile.full_name || "Employee"))}</h1><p>{section==="profile"?"Review your employment information and personal details.":"Your employment information and account overview."}</p></div><div className="employee-avatar">{(profile.full_name||"E").trim().charAt(0).toUpperCase()}</div></div>
-          {loading ? <div className="employee-loading">Loading your employee information…</div> : error ? <div className="employee-error">{error}</div> : employee && (
+          <div className="employee-welcome"><div><span className="employee-eyebrow">EMPLOYEE PORTAL</span><h1>{section==="profile"?"My profile":section==="attendance"?"Attendance":section==="leave"?"Leave requests":"Welcome, "+(profile.full_name||"Employee")}</h1><p>{section==="attendance"?"Record your working time and review attendance history.":section==="leave"?"Submit a leave request and track HR decisions.":section==="profile"?"Review your employment information.":"Your employment, attendance and salary overview."}</p></div><div className="employee-avatar">{(profile.full_name||"E").trim().charAt(0).toUpperCase()}</div></div>
+          {notice&&<div className={"employee-notice "+notice.type} role="status">{notice.type==="success"?<CheckCircle2 size={17}/>:<AlertCircle size={17}/>}<span>{notice.text}</span><button onClick={()=>setNotice(null)} aria-label="Dismiss"><X size={15}/></button></div>}
+          {loading?<div className="employee-loading">Loading your employee information…</div>:error?<div className="employee-error">{error}<button onClick={load}><RefreshCw size={14}/>Retry</button></div>:employee&&(
             <>
-              {section==="overview" ? (
-                <>
-                  <div className="employee-stat-grid">
-                    <article><span>EMPLOYEE ID</span><b>{employee.employee_code}</b><small>Official employee reference</small></article>
-                    <article><span>DESIGNATION</span><b>{employee.job_title}</b><small>Your current position</small></article>
-                    <article><span>JOINING DATE</span><b>{employee.joining_date || "—"}</b><small>Employment start date</small></article>
-                    <article><span>EMPLOYMENT STATUS</span><b className="employee-status">{employee.status}</b><small>Current record status</small></article>
-                  </div>
-                  <section className="employee-panel"><div className="employee-panel-heading"><div><span className="employee-eyebrow">EMPLOYMENT INFORMATION</span><h2>Your employment details</h2></div><CalendarDays size={20}/></div><div className="employee-details-grid"><div><span>Full name</span><b>{employee.full_name}</b></div><div><span>Email address</span><b>{employee.email || "Not provided"}</b></div><div><span>Contact number</span><b>{employee.phone || "Not provided"}</b></div><div><span>Salary</span><b>{money(employee.compensation_amount,employee.compensation_currency)} / {employee.compensation_frequency}</b></div><div><span>Company</span><b>{employee.company?.name || "—"}</b></div><div><span>Branch</span><b>{employee.branch?.name || "—"}</b></div></div></section>
-                </>
-              ) : (
-                <section className="employee-panel"><div className="employee-panel-heading"><div><span className="employee-eyebrow">PERSONAL RECORD</span><h2>My profile</h2></div><CircleUserRound size={20}/></div><div className="employee-details-grid"><div><span>Full name</span><b>{employee.full_name}</b></div><div><span>Employee ID</span><b>{employee.employee_code}</b></div><div><span>Email address</span><b>{employee.email || "Not provided"}</b></div><div><span>Contact number</span><b>{employee.phone || "Not provided"}</b></div><div><span>Designation</span><b>{employee.job_title}</b></div><div><span>Joining date</span><b>{employee.joining_date || "—"}</b></div><div><span>Salary</span><b>{money(employee.compensation_amount,employee.compensation_currency)} / {employee.compensation_frequency}</b></div><div><span>Employment status</span><b className="employee-status">{employee.status}</b></div></div><p className="employee-profile-note"><ShieldCheck size={15}/> For corrections to your employee record, contact your HR administrator.</p></section>
-              )}
+              {section==="overview"&&<>
+                <div className="employee-stat-grid">
+                  <article><span>EMPLOYEE ID</span><b>{employee.employee_code}</b><small>Official employee reference</small></article>
+                  <article><span>DESIGNATION</span><b>{employee.job_title}</b><small>Your current position</small></article>
+                  <article><span>JOINING DATE</span><b>{dateLabel(employee.joining_date)}</b><small>Employment start date</small></article>
+                  <article><span>EMPLOYMENT STATUS</span><b className="employee-status">{employee.status}</b><small>Current record status</small></article>
+                </div>
+                <div className="employee-stat-grid employee-stat-grid-three">
+                  <article><span>ATTENDANCE TODAY</span><b>{openSession?"Clocked in":completedToday?"Completed":"Not started"}</b><small>{openSession?"Started "+timeLabel(openSession.clock_in_at):"Server-recorded attendance"}</small></article>
+                  <article><span>WORKED HOURS THIS PERIOD</span><b>{salary?.worked_hours!=null?Number(salary.worked_hours).toFixed(2)+" h":"—"}</b><small>{salary?.salary_basis==="hourly"?"Completed clock-in/out sessions":"Tracked for attendance"}</small></article>
+                  <article><span>ESTIMATED GROSS PAY</span><b>{salary?money(salary.calculated_gross,salary.salary_currency):"—"}</b><small>{salary?dateLabel(salary.period_start)+" – "+dateLabel(salary.period_end):"Salary estimate unavailable"}</small></article>
+                </div>
+                <section className="employee-panel"><div className="employee-panel-heading"><div><span className="employee-eyebrow">EMPLOYMENT INFORMATION</span><h2>Your employment details</h2></div><CalendarDays size={20}/></div><div className="employee-details-grid"><div><span>Full name</span><b>{employee.full_name}</b></div><div><span>Email address</span><b>{employee.email||"Not provided"}</b></div><div><span>Contact number</span><b>{employee.phone||"Not provided"}</b></div><div><span>Salary basis</span><b>{money(employee.compensation_amount,employee.compensation_currency)} / {employee.compensation_frequency}</b></div><div><span>Company</span><b>{employee.company?.name||"—"}</b></div><div><span>Branch</span><b>{employee.branch?.name||"—"}</b></div></div>{salary&&<p className="employee-calculation-note"><Wallet size={15}/>{salary.calculation_note}</p>}</section>
+              </>}
+              {section==="attendance"&&<>
+                <section className="employee-attendance-hero"><div><span className="employee-eyebrow">TODAY · SERVER TIMESTAMP</span><h2>{openSession?"Your work session is active":"Record your attendance"}</h2><p>{openSession?"Clock out when your working session is complete.":"Clock in to start today's attendance record."}</p>{openSession&&<div className="employee-clock-meta">Clocked in at <b>{timeLabel(openSession.clock_in_at)}</b></div>}</div><div className="employee-clock-action">{openSession?<button className="employee-clock-out" disabled={busy} onClick={()=>markAttendance("end")}>{busy?"Saving…":"Clock out"}</button>:<button className="employee-clock-in" disabled={busy||completedToday} onClick={()=>markAttendance("start")}>{busy?"Saving…":completedToday?"Today's attendance completed":"Clock in"}</button>}<small>Timestamp is generated by the database, not your device.</small></div></section>
+                <section className="employee-panel"><div className="employee-panel-heading"><div><span className="employee-eyebrow">ATTENDANCE LOG</span><h2>Recent attendance</h2></div><Clock3 size={20}/></div><div className="employee-record-list">{attendance.map(row=><article key={row.id}><div><b>{dateLabel(row.attendance_date)}</b><small>Clock in: {timeLabel(row.clock_in_at)}</small></div><div><b>{row.clock_out_at?timeLabel(row.clock_out_at):"Not clocked out"}</b><small>Clock out</small></div><strong>{durationLabel(row.worked_seconds)}</strong></article>)}{!attendance.length&&<p className="employee-empty">No attendance records have been recorded yet.</p>}</div></section>
+              </>}
+              {section==="leave"&&<>
+                <section className="employee-panel employee-leave-form-panel"><div className="employee-panel-heading"><div><span className="employee-eyebrow">TIME OFF</span><h2>Request leave</h2></div><CalendarPlus size={20}/></div><form className="employee-leave-form" onSubmit={submitLeave}><label>Leave type<select required value={leaveForm.leave_type_code} onChange={e=>setLeaveForm(v=>({...v,leave_type_code:e.target.value}))}><option value="">Select leave type</option>{leaveTypes.map(type=><option key={type.code} value={type.code}>{type.name}</option>)}</select></label><div className="employee-leave-date-row"><label>Start date<input type="date" required min={employee.joining_date} value={leaveForm.start_date} onChange={e=>setLeaveForm(v=>({...v,start_date:e.target.value}))}/></label><label>End date<input type="date" required min={leaveForm.start_date||employee.joining_date} value={leaveForm.end_date} onChange={e=>setLeaveForm(v=>({...v,end_date:e.target.value}))}/></label></div><label>Reason<textarea rows={4} minLength={10} maxLength={2000} required value={leaveForm.reason} onChange={e=>setLeaveForm(v=>({...v,reason:e.target.value}))} placeholder="Explain the reason for your leave request (at least 10 characters)."/></label><button className="employee-submit-leave" type="submit" disabled={leaveSaving||!leaveTypes.length}>{leaveSaving?"Submitting request…":"Submit leave request"}<ArrowRight size={15}/></button>{!leaveTypes.length&&<small className="employee-form-hint">No active leave types are configured. Contact HR.</small>}</form></section>
+                <section className="employee-panel"><div className="employee-panel-heading"><div><span className="employee-eyebrow">REQUEST HISTORY</span><h2>Your leave requests</h2></div><CalendarDays size={20}/></div><div className="employee-record-list">{leaveRequests.map(row=><article className="employee-leave-row" key={row.id}><div><b>{row.leave_type?.name||row.leave_type_code}</b><small>{dateLabel(row.start_date)} – {dateLabel(row.end_date)}</small><small>{row.reason}</small>{row.reviewer_note&&<small className="employee-review-note">HR note: {row.reviewer_note}</small>}</div><span className={"employee-leave-status "+row.status}>{row.status}</span></article>)}{!leaveRequests.length&&<p className="employee-empty">You have not submitted any leave requests.</p>}</div></section>
+              </>}
+              {section==="profile"&&<section className="employee-panel"><div className="employee-panel-heading"><div><span className="employee-eyebrow">PERSONAL RECORD</span><h2>My profile</h2></div><CircleUserRound size={20}/></div><div className="employee-details-grid"><div><span>Full name</span><b>{employee.full_name}</b></div><div><span>Employee ID</span><b>{employee.employee_code}</b></div><div><span>Email address</span><b>{employee.email||"Not provided"}</b></div><div><span>Contact number</span><b>{employee.phone||"Not provided"}</b></div><div><span>Designation</span><b>{employee.job_title}</b></div><div><span>Joining date</span><b>{dateLabel(employee.joining_date)}</b></div><div><span>Salary</span><b>{money(employee.compensation_amount,employee.compensation_currency)} / {employee.compensation_frequency}</b></div><div><span>Employment status</span><b className="employee-status">{employee.status}</b></div><div><span>Company</span><b>{employee.company?.name||"—"}</b></div><div><span>Branch</span><b>{employee.branch?.name||"—"}</b></div></div><p className="employee-profile-note"><ShieldCheck size={15}/> For corrections to your employee record, contact your HR administrator.</p></section>}
             </>
           )}
           <footer className="employee-footer">© {new Date().getFullYear()} BEAUZEAD LTD · Employee self-service</footer>
