@@ -493,3 +493,5 @@
   .company-profile-block{padding:27px 0}
   .company-profile-block h3{font-size:20px}
 }
+
+.portal-role-selector{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:-8px 0 24px}.portal-role-selector button{min-height:86px;display:grid;grid-template-columns:22px 1fr;align-content:center;align-items:center;column-gap:8px;row-gap:5px;text-align:left;padding:13px;border:1px solid #e7e2d8;background:#fff;color:#6f6a60;cursor:pointer}.portal-role-selector button.active{border-color:#b58d4b;background:#faf7f0;color:#87662f;box-shadow:inset 0 0 0 1px #b58d4b}.portal-role-selector button svg{grid-row:1 / span 2}.portal-role-selector button span{font-size:11px;font-weight:750}.portal-role-selector button small{font-size:9px;color:#999287}.portal-helper-copy{font-size:10px;color:#918b80;line-height:1.6}@media(max-width:650px){.portal-role-selector{gap:7px}.portal-role-selector button{padding:10px;min-height:78px}.portal-role-selector button span{font-size:10px}.portal-role-selector button small{font-size:8px}}
