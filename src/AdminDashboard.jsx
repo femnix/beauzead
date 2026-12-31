@@ -1315,7 +1315,7 @@ function AdminDashboard({ profile }) {
         {navGroups.map(group => (
           <div className="ca-nav-group" key={group.label}>
             <p>{group.label}</p>
-            {group.items.filter(item => item.id !== "master_data" || profile?.role_code === "super_admin").map(item => {
+            {group.items.filter(item => (item.id !== "master_data" || profile?.role_code === "super_admin") && (item.id !== "attendance" || ["super_admin","company_admin","hr_manager"].includes(profile?.role_code)) && (item.id !== "payroll" || ["super_admin","company_admin","hr_manager","finance_manager"].includes(profile?.role_code))).map(item => {
               const Icon = item.icon;
               return (
                 <button key={item.id} type="button" className={"ca-nav-link " + (active === item.id ? "active" : "")} onClick={() => choosePage(item.id)} aria-current={active === item.id ? "page" : undefined}>
@@ -1401,8 +1401,12 @@ function AdminDashboard({ profile }) {
           ) : (
             <>
 
-              {active === "attendance" ? (
+              {active === "attendance" && !["super_admin","company_admin","hr_manager"].includes(profile?.role_code) ? (
+                <section className="ca-card"><h2>Access restricted</h2><p>Your account does not have permission to review attendance or leave requests.</p></section>
+              ) : active === "attendance" ? (
                 <AdminAttendanceLeave profile={profile}/>
+              ) : active === "payroll" && !["super_admin","company_admin","hr_manager","finance_manager"].includes(profile?.role_code) ? (
+                <section className="ca-card"><h2>Access restricted</h2><p>Your account does not have permission to view salary estimates.</p></section>
               ) : active === "payroll" ? (
                 <AdminPayrollPanel profile={profile}/>
               ) : active === "applicants" ? (
