@@ -1,17 +1,18 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import AdminDashboard from "./AdminDashboard.jsx";
-import EmployeeOnboarding from "./EmployeeOnboarding.jsx";
 import EmployeeRoute from "./EmployeeRoute.jsx";
-import EmployeeDashboard from "./EmployeeDashboard.jsx";
 import AdminRoute from "./AdminRoute.jsx";
-import AdminSetup from "./AdminSetup.jsx";
+
+const AdminDashboard = lazy(() => import("./AdminDashboard.jsx"));
+const EmployeeOnboarding = lazy(() => import("./EmployeeOnboarding.jsx"));
+const EmployeeDashboard = lazy(() => import("./EmployeeDashboard.jsx"));
+const AdminSetup = lazy(() => import("./AdminSetup.jsx"));
 import { supabase } from "./supabase";
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, Building2, UserRound,
   Check, ChevronDown, Code2, Eye, EyeOff, Globe2, LockKeyhole, Mail, MapPin, Menu, Network,
-  Newspaper, Package, Send, ShieldCheck, Sparkles, FileText, X
+  Newspaper, Package, Send, ShieldCheck, Sparkles, FileText, X, LoaderCircle
 } from "lucide-react";
 
 const businesses = [
@@ -970,14 +971,14 @@ function AnimatedRoutes() {
   // Keep the admin shell outside Framer Motion transforms so its navigation
   // and full-width layout are not affected by a transformed containing block.
   if (location.pathname === "/admin/dashboard") {
-    return <AdminRoute>{profile => <AdminDashboard profile={profile}/>}</AdminRoute>;
+    return <AdminRoute>{profile => <Suspense fallback={<div className="ad-auth-state"><LoaderCircle className="ad-auth-spinner" size={24}/><span>Loading administrator workspace…</span></div>}><AdminDashboard profile={profile}/></Suspense>}</AdminRoute>;
   }
   if (location.pathname === "/employee/dashboard") {
-    return <EmployeeRoute>{profile => <EmployeeDashboard profile={profile}/>}</EmployeeRoute>;
+    return <EmployeeRoute>{profile => <Suspense fallback={<div className="employee-auth-loading"><LoaderCircle className="employee-spin" size={25}/>Loading employee workspace…</div>}><EmployeeDashboard profile={profile}/></Suspense>}</EmployeeRoute>;
   }
 
   return <AnimatePresence mode="wait"><motion.main key={location.pathname} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-7}} transition={{duration:.24}}><Routes location={location}>
-    <Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/businesses" element={<Businesses/>}/><Route path="/businesses/:slug" element={<BusinessDetail/>}/><Route path="/vision" element={<Vision/>}/><Route path="/careers" element={<Careers/>}/><Route path="/careers/onboarding/:token" element={<EmployeeOnboarding/>}/><Route path="/careers/:jobId/apply" element={<JobApplication/>}/><Route path="/careers/:jobId" element={<JobDetails/>}/><Route path="/admin/setup" element={<AdminSetup/>}/><Route path="/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employee/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employer/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/admin/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/news" element={<News/>}/><Route path="/contact" element={<Contact/>}/><Route path="/legal" element={<Legal/>}/><Route path="/privacy" element={<Privacy/>}/><Route path="*" element={<NotFound/>}/>
+    <Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/businesses" element={<Businesses/>}/><Route path="/businesses/:slug" element={<BusinessDetail/>}/><Route path="/vision" element={<Vision/>}/><Route path="/careers" element={<Careers/>}/><Route path="/careers/onboarding/:token" element={<Suspense fallback={<div className="employee-auth-loading"><LoaderCircle className="employee-spin" size={25}/>Loading onboarding…</div>}><EmployeeOnboarding/></Suspense>}/><Route path="/careers/:jobId/apply" element={<JobApplication/>}/><Route path="/careers/:jobId" element={<JobDetails/>}/><Route path="/admin/setup" element={<Suspense fallback={<div className="ad-auth-state"><LoaderCircle className="ad-auth-spinner" size={24}/><span>Loading administrator setup…</span></div>}><AdminSetup/></Suspense>}/><Route path="/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employee/sign-in" element={<SignIn portalRole="employee"/>}/><Route path="/employer/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/admin/sign-in" element={<SignIn portalRole="employer"/>}/><Route path="/news" element={<News/>}/><Route path="/contact" element={<Contact/>}/><Route path="/legal" element={<Legal/>}/><Route path="/privacy" element={<Privacy/>}/><Route path="*" element={<NotFound/>}/>
   </Routes></motion.main></AnimatePresence>;
 }
 
