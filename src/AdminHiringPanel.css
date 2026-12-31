@@ -34,3 +34,13 @@
 @media(max-width:560px){.ca-hiring-fields,.ca-hiring-checklist{grid-template-columns:minmax(0,1fr)}.ca-hiring-actions{justify-content:stretch}.ca-hiring-action{width:100%}}
 
 .ca-hiring-accepted{display:flex;align-items:center;gap:7px;margin:12px 0 0;color:#477451;font-size:9px;font-weight:700}
+
+
+@media (max-width: 480px) {
+  .ca-hiring-panel { padding: 14px 11px; }
+  .ca-hiring-subhead { align-items: flex-start; flex-wrap: wrap; }
+  .ca-hiring-subhead>span { margin-left: 0; width: 100%; }
+  .ca-hiring-uploaded>div { align-items: flex-start; flex-wrap: wrap; }
+  .ca-hiring-uploaded button { margin-left: auto; }
+  .ca-hiring-finalize .ca-hiring-action { width: 100%; }
+}
