@@ -1197,3 +1197,58 @@
   .ca-pagination>span { width:100%; text-align:center; }
   .ca-applicant-job-filter { max-width:none; flex:1 1 100%; }
 }
+
+
+/* Branch management list and detail view */
+.ca-branch-view-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-height:29px;
+  padding:0 10px;
+  color:#806333;
+  background:#fff;
+  border:1px solid #e5dcc9;
+  font-size:9px;
+  font-weight:600;
+  cursor:pointer;
+}
+.ca-branch-view-button:hover { color:#fff; background:#96733c; border-color:#96733c; }
+.ca-branch-detail-modal { width:min(100%,680px); }
+.ca-branch-detail-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  margin:8px 0 20px;
+}
+.ca-branch-detail-grid>div {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:7px;
+  padding:14px;
+  background:#fbfaf8;
+  border:1px solid #eeeae2;
+}
+.ca-branch-detail-grid small {
+  color:#928b7d;
+  font-size:8px;
+  font-weight:700;
+  letter-spacing:1.2px;
+}
+.ca-branch-detail-grid b {
+  overflow-wrap:anywhere;
+  color:#38352e;
+  font-size:11px;
+  font-weight:600;
+  line-height:1.65;
+}
+.ca-branch-detail-grid .ca-branch-detail-wide { grid-column:1/-1; }
+.ca-branch-detail-grid .ca-branch-detail-id { background:#f7f2e8; border-color:#ede3d0; }
+.ca-branch-detail-grid .ca-branch-detail-id b { color:#806333; letter-spacing:.5px; }
+@media(max-width:560px) {
+  .ca-branch-detail-grid { grid-template-columns:minmax(0,1fr); }
+  .ca-branch-detail-grid .ca-branch-detail-wide { grid-column:1; }
+}
