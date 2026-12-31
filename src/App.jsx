@@ -378,21 +378,23 @@ function Careers() {
     const loadJobs = async () => {
       setLoading(true);
       setLoadError("");
-      const { data, error } = await supabase
-        .from("public_careers_jobs")
-        .select("*")
-        .order("published_at", { ascending: false })
-        .order("title", { ascending: true });
-
-      if (cancelled) return;
-      if (error) {
+      try {
+        const { data, error } = await supabase
+          .from("public_careers_jobs")
+          .select("*")
+          .order("published_at", { ascending: false })
+          .order("title", { ascending: true });
+        if (cancelled) return;
+        if (error) throw error;
+        setJobs(Array.isArray(data) ? data : []);
+      } catch (error) {
+        if (cancelled) return;
         console.error("Unable to load public careers listings:", error);
         setJobs([]);
         setLoadError("We couldn't load vacancies right now. Please try again.");
-      } else {
-        setJobs(Array.isArray(data) ? data : []);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      setLoading(false);
     };
     loadJobs();
     return () => { cancelled = true; };
@@ -511,20 +513,24 @@ function usePublicJob(jobId) {
     const load = async () => {
       setLoading(true);
       setError("");
-      const { data, error: queryError } = await supabase
-        .from("public_careers_jobs")
-        .select("*")
-        .eq("id", jobId)
-        .maybeSingle();
-      if (cancelled) return;
-      if (queryError) {
-        console.error("Unable to load vacancy:", queryError);
+      try {
+        const { data, error: queryError } = await supabase
+          .from("public_careers_jobs")
+          .select("*")
+          .eq("id", jobId)
+          .maybeSingle();
+        if (cancelled) return;
+        if (queryError) throw queryError;
+        if (!data) setError("This vacancy is no longer available.");
+        setJob(data || null);
+      } catch (error) {
+        if (cancelled) return;
+        console.error("Unable to load vacancy:", error);
         setError("We couldn't load this vacancy right now. Please try again.");
-      } else if (!data) {
-        setError("This vacancy is no longer available.");
+        setJob(null);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      setJob(data || null);
-      setLoading(false);
     };
     if (jobId) load();
     else { setError("The selected vacancy is invalid."); setLoading(false); }
