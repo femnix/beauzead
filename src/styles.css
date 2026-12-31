@@ -458,3 +458,38 @@
   .job-apply-panel { padding:21px 18px; }
   .job-application-form { padding:22px 18px; }
 }
+
+
+/* Metric Flux Solutions portfolio profile */
+.company-profile{margin-top:58px;max-width:920px}
+.company-profile-intro{padding:28px 0 30px;border-top:1px solid var(--line)}
+.company-profile-intro>p{max-width:760px;color:#77756f;font-size:13px;line-height:1.95;margin:18px 0 0}
+.company-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:25px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.company-facts>div{display:flex;flex-direction:column;gap:9px}
+.company-facts small,.company-offices small{font-size:8px;letter-spacing:1.6px;color:#9a8b70}
+.company-facts b{font-size:12px;font-weight:600;color:#24231f}
+.company-facts span,.company-facts a{font-size:10px;line-height:1.7;color:#77756f;text-decoration:none}
+.company-profile-block{padding:34px 0;border-bottom:1px solid var(--line)}
+.company-profile-block h3{font-family:Manrope,sans-serif;font-size:22px;font-weight:500;margin:0 0 20px}
+.company-profile-block>p{max-width:700px;color:#77756f;font-size:13px;line-height:1.9}
+.company-service-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.company-service-grid article{padding:20px;background:var(--ivory);min-height:125px}
+.company-service-grid h4{font-family:Manrope,sans-serif;font-size:14px;font-weight:600;margin:0 0 9px}
+.company-service-grid p,.company-milestones p{font-size:11px;line-height:1.8;color:#77756f;margin:0}
+.company-capabilities{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 24px}
+.company-capabilities li{display:flex;align-items:center;gap:9px;color:#68665f;font-size:11px}
+.company-capabilities svg{color:#a68143;flex-shrink:0}
+.company-milestones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.company-milestones article{border-top:2px solid #c2a36c;padding-top:15px}
+.company-milestones b{display:block;font-size:11px;margin-bottom:8px;color:#8a6a31}
+.company-offices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:30px 0}
+.company-offices article{padding:20px;background:var(--ivory)}
+.company-offices p{font-size:11px;line-height:1.8;color:#68665f;margin:12px 0 0}
+.company-site-link{display:inline-flex;align-items:center;gap:10px;color:#8a6a31;font-size:11px;letter-spacing:1px;font-weight:700;text-decoration:none;border-bottom:1px solid #d9c9a8;padding-bottom:8px;margin-top:5px}
+@media(max-width:700px){
+  .company-profile{margin-top:42px}
+  .company-facts,.company-service-grid,.company-capabilities,.company-milestones,.company-offices{grid-template-columns:1fr}
+  .company-facts{gap:22px}
+  .company-profile-block{padding:27px 0}
+  .company-profile-block h3{font-size:20px}
+}
