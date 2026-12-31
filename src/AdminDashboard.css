@@ -1301,3 +1301,49 @@
 }
 
 .ca-employee-login-state{font-size:10px;color:#6d805e;background:#f0f5ed;padding:10px 12px;line-height:1.5}.ca-credential-modal{max-width:560px}.ca-credential-modal form{display:grid;gap:20px;padding-top:10px}.ca-credential-modal .ca-field{display:grid;gap:8px;color:#514c43;font-size:11px;font-weight:650}.ca-credential-modal .ca-field input{height:44px;width:100%;border:1px solid #e3ded3;background:#fff;padding:0 12px;color:#24231f;font:inherit;font-weight:500}.ca-credential-modal .ca-field small{font-size:9px;color:#918b80;font-weight:400}.ca-credential-success{display:grid;gap:14px;padding-top:8px}.ca-credential-success>b{font-size:15px;color:#426b4d}.ca-credential-success>p{font-size:11px;line-height:1.7;color:#777168;margin:0}.ca-credential-success>div{display:grid;gap:6px;padding:13px;background:#f7f5f0;border:1px solid #e9e6df}.ca-credential-success>div small{font-size:9px;letter-spacing:1px;color:#938d82;font-weight:700}.ca-credential-success>div strong{font-size:13px;overflow-wrap:anywhere;color:#28251f}.ca-credential-success>.ca-button{justify-self:end;margin-top:8px}
+
+
+/* Narrow-screen layout hardening. Keep wide data tables inside their own scroll region. */
+.ca-shell, .ca-main, .ca-content, .ca-table-card { min-width: 0; }
+.ca-main { width: 100%; max-width: 100%; }
+.ca-table-wrap { max-width: 100%; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.ca-table-card { overflow: hidden; }
+.ca-modal-backdrop { overflow-y: auto; overscroll-behavior: contain; }
+.ca-modal { max-height: min(90vh, 90dvh); }
+@media (max-width: 760px) {
+  .ca-shell { width: 100%; max-width: 100%; }
+  .ca-main { min-width: 0; }
+  .ca-topbar { gap: 8px; padding-inline: 12px; }
+  .ca-topbar-left, .ca-topbar-right { gap: 8px; }
+  .ca-content { min-width: 0; padding-inline: 14px; }
+  .ca-welcome-actions, .ca-page-actions { flex-wrap: wrap; }
+  .ca-welcome-actions .ca-button, .ca-page-actions .ca-button { min-width: 0; }
+  .ca-table-tools { min-width: 0; }
+  .ca-search { min-width: 0; }
+  .ca-modal-backdrop { align-items: flex-start; padding: 12px; }
+  .ca-modal { width: 100%; max-height: calc(100dvh - 24px); overflow-y: auto; }
+}
+@media (max-width: 480px) {
+  .ca-topbar { min-height: 58px; padding-inline: 10px; }
+  .ca-topbar-left, .ca-topbar-right { gap: 6px; }
+  .ca-breadcrumb { min-width: 0; max-width: 52vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ca-content { padding: 18px 11px 16px; }
+  .ca-welcome, .ca-page-heading { gap: 12px; margin-bottom: 17px; }
+  .ca-welcome h1, .ca-page-heading h1 { font-size: 25px; letter-spacing: -.8px; overflow-wrap: anywhere; }
+  .ca-welcome-actions, .ca-page-actions { width: 100%; }
+  .ca-welcome-actions .ca-button, .ca-page-actions .ca-button { flex: 1 1 130px; }
+  .ca-card { padding: 15px 12px; }
+  .ca-card-heading { flex-wrap: wrap; gap: 9px; }
+  .ca-table-toolbar { padding: 12px; }
+  .ca-table-tools { width: 100%; flex-wrap: wrap; }
+  .ca-search { width: 100%; flex: 1 1 100%; }
+  .ca-filter-button { flex: 0 0 auto; }
+  .ca-modal-backdrop { padding: 7px; }
+  .ca-modal { max-height: calc(100dvh - 14px); padding: 16px 12px; }
+  .ca-modal-heading h2 { font-size: 19px; }
+  .ca-modal-fields { grid-template-columns: minmax(0,1fr); }
+  .ca-modal-actions { flex-wrap: wrap; }
+  .ca-modal-actions .ca-button { flex: 1 1 110px; }
+  .ca-notification-popover { width: min(260px, calc(100vw - 22px)); }
+  .ca-toast { right: 10px; bottom: 10px; max-width: calc(100vw - 20px); }
+}
