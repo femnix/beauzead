@@ -50,7 +50,7 @@ const pageConfig = {
   companies: { title: "Companies", eyebrow: "ORGANISATION", description: "Manage the legal entities and operating companies in the group.", action: "Add company", columns: [["name","Company"],["type","Entity type"],["industry","Industry"],["location","Head office"],["employees","Employees"],["status","Status"]] },
   departments: { title: "Departments", eyebrow: "ORGANISATION", description: "Organise teams, department heads and company ownership.", action: "Add department", columns: [["name","Department"],["company","Company"],["head","Department head"],["members","Team size"],["status","Status"]] },
   roles: { title: "Roles & permissions", eyebrow: "GOVERNANCE", description: "Review access roles and their organisation-level scope.", action: "Create role", columns: [["name","Role"],["scope","Scope"],["users","Assigned users"],["permissions","Permissions"],["status","Status"]] },
-  branches: { title: "Branches", eyebrow: "ORGANISATION", description: "Maintain office locations, branch managers and operating status.", action: "Add branch", columns: [["branchCode","Branch ID"],["name","Branch"],["officeType","Office type"],["company","Company"],["city","City"],["country","Country"],["assignedTo","Assigned staff"],["status","Status"]] },
+  branches: { title: "Branch management", eyebrow: "ORGANISATION", description: "View existing company branches and register new office locations.", action: "Add branch", columns: [["branchCode","Branch ID"],["name","Branch name"],["city","City"],["state","State"],["country","Country"],["pincode","Pincode"],["status","Status"],["actions","Actions"]] },
   attendance: { title: "Attendance & leave", eyebrow: "OPERATIONS", description: "Review attendance summaries and employee leave requests.", action: "Add entry", columns: [["employee","Employee"],["date","Date"],["checkIn","Check-in"],["checkOut","Check-out"],["leave","Leave balance"],["status","Status"]] },
   payroll: { title: "Payroll", eyebrow: "FINANCE", description: "Review payroll periods, employee pay records and payment status.", action: "Prepare payroll", columns: [["employee","Employee"],["employeeId","Employee ID"],["period","Pay period"],["gross","Gross pay"],["net","Net pay"],["status","Status"]] },
   reports: { title: "Reports", eyebrow: "INSIGHTS", description: "Explore workforce, recruitment, attendance and payroll reporting.", action: "Export report", columns: [["name","Report"],["category","Category"],["frequency","Frequency"],["updated","Last updated"],["owner","Owner"],["status","Status"]] },
@@ -219,6 +219,7 @@ function AdminDashboard({ profile }) {
   const [branchCountries, setBranchCountries] = useState([]);
   const [branchRefresh, setBranchRefresh] = useState(0);
   const [branchSaving, setBranchSaving] = useState(false);
+  const [selectedBranch, setSelectedBranch] = useState(null);
   const [employeesLoading, setEmployeesLoading] = useState(false);
   const [employeeLoadError, setEmployeeLoadError] = useState("");
   const [employeeCompanies, setEmployeeCompanies] = useState([]);
@@ -297,7 +298,7 @@ function AdminDashboard({ profile }) {
       ] = await Promise.all([
         supabase
           .from("branches")
-          .select("id,branch_code,country_code,name,city,country,address,status,is_head_office,company:companies(name),assigned_profiles:user_profiles!user_profiles_branch_id_fkey(full_name,role_code)")
+          .select("id,branch_code,country_code,country_iso2,name,city,state,pincode,country,address,status,is_head_office,company:companies(name),assigned_profiles:user_profiles!user_profiles_branch_id_fkey(full_name,role_code)")
           .order("is_head_office", { ascending: false })
           .order("name", { ascending: true }),
         supabase
@@ -328,10 +329,13 @@ function AdminDashboard({ profile }) {
         id: branch.id,
         branchCode: branch.branch_code,
         name: branch.name,
-        officeType: branch.is_head_office ? "Head Office" : "Branch",
         company: branch.company?.name || "—",
         city: branch.city || "—",
+        state: branch.state || "—",
         country: branch.country || "—",
+        pincode: branch.pincode || "—",
+        address: branch.address || "—",
+        countryCode: branch.country_code || "—",
         assignedTo: (branch.assigned_profiles || [])
           .map(person => person.full_name + " (" + person.role_code.replaceAll("_", " ") + ")")
           .join(", ") || "—",
@@ -895,8 +899,8 @@ function AdminDashboard({ profile }) {
 
     if (active === "branches") {
       const countryCode = (form.country_code || "").trim().toUpperCase();
-      if (!form.company_id || !form.name?.trim() || !form.country_iso2 || !form.country?.trim() || !/^[A-Z]{2}$/.test(countryCode)) {
-        setToast("Enter a branch name, company, select a country and confirm its two-letter Branch ID code.");
+      if (!form.company_id || !form.name?.trim() || !form.address?.trim() || !form.city?.trim() || !form.state?.trim() || !form.country_iso2 || !form.country?.trim() || !form.pincode?.trim() || !/^[A-Z]{2}$/.test(countryCode)) {
+        setToast("Complete the branch name, full address, city, state, country and pincode.");
         return;
       }
 
@@ -910,8 +914,10 @@ function AdminDashboard({ profile }) {
             country: form.country.trim(),
             country_iso2: form.country_iso2,
             country_code: countryCode,
-            city: form.city?.trim() || null,
-            address: form.address?.trim() || null,
+            city: form.city.trim(),
+            state: form.state.trim(),
+            pincode: form.pincode.trim(),
+            address: form.address.trim(),
             status: "active",
           })
           .select("branch_code")
@@ -1449,7 +1455,7 @@ function AdminDashboard({ profile }) {
                 <section className="ca-table-card">
                   <div className="ca-table-toolbar"><div className="ca-table-context"><b>{currentConfig.title}</b><span>{filteredRows.length} records</span></div><div className="ca-table-tools"><button type="button" className="ca-filter-button" onClick={exportRows}><Download size={15}/> Export</button>{(modalFields[active] || active === "branches") && <button type="button" className="ca-button primary" onClick={() => openCreate()}><Plus size={16}/>{currentConfig.action}</button>}<label className="ca-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={"Search "+currentConfig.title.toLowerCase()}/></label><button type="button" className="ca-filter-button" onClick={() => setSearch("")}><Filter size={15}/> Clear</button></div></div>
                   <div className="ca-table-wrap"><table><thead><tr>{currentConfig.columns.map(([,label]) => <th key={label}>{label}</th>)}</tr></thead><tbody>
-                    {pageRows(filteredRows).map((row,index) => <tr key={row.id || index}>{currentConfig.columns.map(([key]) => <td key={key}>{active === "jobs" && key === "applicants" ? <button type="button" className="ca-applicant-count-link" onClick={() => choosePage("applicants",{jobId:row.id})}><Users size={13}/><b>{row.applicants ?? 0}</b><span>View applicants</span></button> : key==="status" || key==="stage" ? <StatusTag value={row[key]}/> : ["name","title","candidate","employee","action"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> : row[key] || "—"}</td>)}</tr>)}
+                    {pageRows(filteredRows).map((row,index) => <tr key={row.id || index}>{currentConfig.columns.map(([key]) => <td key={key}>{active === "jobs" && key === "applicants" ? <button type="button" className="ca-applicant-count-link" onClick={() => choosePage("applicants",{jobId:row.id})}><Users size={13}/><b>{row.applicants ?? 0}</b><span>View applicants</span></button> : active === "branches" && key === "actions" ? <button type="button" className="ca-branch-view-button" onClick={() => setSelectedBranch(row)}><Eye size={13}/>View</button> : key==="status" || key==="stage" ? <StatusTag value={row[key]}/> : ["name","title","candidate","employee","action"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> : row[key] || "—"}</td>)}</tr>)}
                     {!filteredRows.length && <tr><td className="ca-empty" colSpan={currentConfig.columns.length}>{active === "branches" && branchesLoading ? "Loading branches..." : active === "branches" && branchLoadError ? branchLoadError : active === "employees" && employeesLoading ? "Loading employees..." : active === "employees" && employeeLoadError ? employeeLoadError : active === "jobs" && jobsLoading ? "Loading job listings..." : active === "jobs" && jobLoadError ? jobLoadError : active === "departments" && departmentsLoading ? "Loading departments..." : active === "departments" && departmentLoadError ? departmentLoadError : "No records available."}</td></tr>}
                   </tbody></table></div>
                   {renderPagination(filteredRows.length)}
@@ -1520,11 +1526,12 @@ function AdminDashboard({ profile }) {
                       <option value="" disabled>Select country</option>
                       {branchCountries.map(country => <option key={country.iso2} value={country.iso2}>{country.name} ({country.iso2}) · {country.phone_code || "No calling code"}</option>)}
                     </select></label>
-                    <label>Branch ID country code<input required minLength={2} maxLength={2} pattern="[A-Za-z]{2}" value={form.country_code || ""} onChange={event => setForm(current => ({...current,country_code:event.target.value.toUpperCase()}))} placeholder="e.g. UK"/></label>
-                    <label>City<input maxLength={80} value={form.city || ""} onChange={event => setForm(current => ({...current,city:event.target.value}))} placeholder="Enter city"/></label>
-                    <label className="ca-branch-address">Address<input maxLength={250} value={form.address || ""} onChange={event => setForm(current => ({...current,address:event.target.value}))} placeholder="Enter street address"/></label>
+                     <label>City<input required maxLength={80} value={form.city || ""} onChange={event => setForm(current => ({...current,city:event.target.value}))} placeholder="Enter city"/></label>
+                     <label>State<input required maxLength={100} value={form.state || ""} onChange={event => setForm(current => ({...current,state:event.target.value}))} placeholder="Enter state or province"/></label>
+                     <label>Pincode / Postal code<input required maxLength={20} value={form.pincode || ""} onChange={event => setForm(current => ({...current,pincode:event.target.value}))} placeholder="Enter postal code"/></label>
+                     <label className="ca-branch-address">Full address<input required maxLength={300} value={form.address || ""} onChange={event => setForm(current => ({...current,address:event.target.value}))} placeholder="Building, street, area and locality"/></label>
                   </div>
-                  <p className="ca-branch-id-note">Branch ID is generated automatically by the database after creation.</p>
+                  <p className="ca-branch-id-note">Branch ID is generated automatically by the database after creation. No manual ID entry is required.</p>
                 </>
               ) : active === "employees" ? (
                 <>
@@ -1721,6 +1728,27 @@ function AdminDashboard({ profile }) {
                 <Check size={15}/>{applicantSaving ? "Saving..." : "Save review"}
               </button>
             </div>
+          </section>
+        </div>
+      )}
+      {selectedBranch && (
+        <div className="ca-modal-backdrop" onMouseDown={() => setSelectedBranch(null)}>
+          <section className="ca-modal ca-branch-detail-modal" role="dialog" aria-modal="true" aria-labelledby="ca-branch-detail-title" onMouseDown={event => event.stopPropagation()}>
+            <div className="ca-modal-heading">
+              <div><span className="ca-eyebrow">BRANCH DETAILS</span><h2 id="ca-branch-detail-title">{selectedBranch.name}</h2><p>{selectedBranch.branchCode} · {selectedBranch.company}</p></div>
+              <button type="button" onClick={() => setSelectedBranch(null)} aria-label="Close branch details"><X size={19}/></button>
+            </div>
+            <div className="ca-branch-detail-grid">
+              <div className="ca-branch-detail-id"><small>BRANCH ID</small><b>{selectedBranch.branchCode}</b></div>
+              <div><small>STATUS</small><StatusTag value={selectedBranch.status}/></div>
+              <div className="ca-branch-detail-wide"><small>FULL ADDRESS</small><b>{selectedBranch.address}</b></div>
+              <div><small>CITY</small><b>{selectedBranch.city}</b></div>
+              <div><small>STATE</small><b>{selectedBranch.state}</b></div>
+              <div><small>COUNTRY</small><b>{selectedBranch.country}</b></div>
+              <div><small>PINCODE / POSTAL CODE</small><b>{selectedBranch.pincode}</b></div>
+              <div className="ca-branch-detail-wide"><small>ASSIGNED STAFF</small><b>{selectedBranch.assignedTo}</b></div>
+            </div>
+            <div className="ca-modal-actions"><button type="button" className="ca-button secondary" onClick={() => setSelectedBranch(null)}>Close</button></div>
           </section>
         </div>
       )}
