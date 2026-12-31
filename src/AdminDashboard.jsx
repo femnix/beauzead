@@ -43,7 +43,7 @@ const navGroups = [
 
 const pageConfig = {
   users: { title: "User management", eyebrow: "PEOPLE", description: "Manage portal accounts, access status and company assignments.", action: "Add user", columns: [["name","Name"],["userId","User ID"],["role","Role"],["company","Company"],["status","Status"],["lastActive","Last active"]] },
-  employees: { title: "Employees", eyebrow: "PEOPLE", description: "Maintain employee records, reporting lines and employment details.", action: "Add employee", columns: [["name","Employee"],["employeeId","Employee ID"],["department","Department"],["employeeType","Employee type"],["workShift","Work shift"],["country","Country"],["educationLevel","Education"],["maritalStatus","Marital status"],["company","Company"],["branch","Branch"],["status","Status"]] },
+  employees: { title: "Employees", eyebrow: "PEOPLE", description: "Maintain employee records, reporting lines and employment details.", action: "Add employee", columns: [["name","Employee"],["employeeId","Employee ID"],["email","Email"],["jobTitle","Job title"],["department","Department"],["employeeType","Employee type"],["workShift","Work shift"],["country","Country"],["educationLevel","Education"],["maritalStatus","Marital status"],["company","Company"],["branch","Branch"],["status","Status"],["actions","Actions"]] },
   jobs: { title: "Job listings", eyebrow: "TALENT ACQUISITION", description: "Create vacancies and monitor applications across the group.", action: "Create job", columns: [["title","Position"],["jobCategory","Job category"],["department","Department"],["company","Company"],["employmentType","Employment type"],["workArrangement","Work arrangement"],["applicants","Applicants"],["location","Location"],["status","Status"]] },
   applicants: { title: "Applicants", eyebrow: "TALENT ACQUISITION", description: "Review public job applications, applicant details and uploaded CVs.", action: "Export applicants", columns: [["name","Applicant"],["position","Applied for"],["email","Email"],["phone","Contact number"],["applied","Applied"],["status","Status"]] },
   interviews: { title: "Interviews", eyebrow: "TALENT ACQUISITION", description: "Coordinate interview schedules, panels and candidate outcomes.", action: "Schedule interview", columns: [["candidate","Candidate"],["position","Position"],["interviewer","Interviewer"],["date","Date"],["time","Time"],["status","Status"]] },
@@ -227,6 +227,8 @@ function AdminDashboard({ profile }) {
   const [employeeDepartments, setEmployeeDepartments] = useState([]);
   const [employeeRefresh, setEmployeeRefresh] = useState(0);
   const [employeeSaving, setEmployeeSaving] = useState(false);
+  const [employeeEditingId, setEmployeeEditingId] = useState(null);
+  const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [jobsLoading, setJobsLoading] = useState(false);
   const [jobLoadError, setJobLoadError] = useState("");
   const [jobCompanies, setJobCompanies] = useState([]);
@@ -374,7 +376,7 @@ function AdminDashboard({ profile }) {
       ] = await Promise.all([
         supabase
           .from("employees")
-          .select("id,employee_code,full_name,company_id,branch_id,department_id,status,country_iso2,employee_type_code,work_shift_code,education_level_code,marital_status_code,created_at,company:companies(name),branch:branches(name),department:departments(name),country:countries!employees_country_iso2_fkey(name),employee_type:employee_types!employees_employee_type_code_fkey(name),work_shift:work_shifts!employees_work_shift_code_fkey(name),education_level:education_levels!employees_education_level_code_fkey(name),marital_status:marital_statuses!employees_marital_status_code_fkey(name)")
+          .select("id,employee_code,full_name,company_id,branch_id,department_id,status,country_iso2,employee_type_code,work_shift_code,education_level_code,marital_status_code,email,phone,job_title,joining_date,compensation_amount,compensation_currency,compensation_frequency,created_at,company:companies(name),branch:branches(name),department:departments(name),country:countries!employees_country_iso2_fkey(name),employee_type:employee_types!employees_employee_type_code_fkey(name),work_shift:work_shifts!employees_work_shift_code_fkey(name),education_level:education_levels!employees_education_level_code_fkey(name),marital_status:marital_statuses!employees_marital_status_code_fkey(name)")
           .order("created_at", { ascending: false }),
         supabase
           .from("companies")
@@ -437,6 +439,9 @@ function AdminDashboard({ profile }) {
           company: employee.company?.name || "—",
           branch: employee.branch?.name || "—",
           status: employee.status,
+          email: employee.email || "—",
+          jobTitle: employee.job_title || "—",
+          employeeRecord: employee,
         })),
       }));
       setEmployeesLoading(false);
@@ -809,6 +814,7 @@ function AdminDashboard({ profile }) {
       setSidebarOpen(false);
       return;
     }
+    if (id === "employees") setEmployeeEditingId(null);
     setForm(
       id === "branches"
         ? { company_id: profile?.company_id || "" }
@@ -945,34 +951,49 @@ function AdminDashboard({ profile }) {
         return;
       }
 
+      const compensationAmount = form.compensation_amount === "" || form.compensation_amount == null ? null : Number(form.compensation_amount);
+      const compensationCurrency = (form.compensation_currency || "").trim().toUpperCase();
+      if (compensationAmount !== null && (!Number.isFinite(compensationAmount) || compensationAmount < 0 || !/^[A-Z]{3}$/.test(compensationCurrency))) {
+        setToast("Enter a valid compensation amount and three-letter currency code.");
+        return;
+      }
+      const payload = {
+        full_name: fullName,
+        company_id: form.company_id,
+        branch_id: form.branch_id || null,
+        department_id: form.department_id || null,
+        country_iso2: form.country_iso2 || null,
+        employee_type_code: form.employee_type_code || null,
+        work_shift_code: form.work_shift_code || null,
+        education_level_code: form.education_level_code || null,
+        marital_status_code: form.marital_status_code || null,
+        email: (form.email || "").trim().toLowerCase() || null,
+        phone: (form.phone || "").trim() || null,
+        job_title: (form.job_title || "").trim() || null,
+        joining_date: form.joining_date || null,
+        compensation_amount: compensationAmount,
+        compensation_currency: compensationAmount === null ? null : compensationCurrency,
+        compensation_frequency: compensationAmount === null ? null : (form.compensation_frequency || "annual"),
+        status: form.status || "active",
+        updated_at: new Date().toISOString(),
+      };
+
       setEmployeeSaving(true);
       try {
-        const { data, error } = await supabase
-          .from("employees")
-          .insert({
-            full_name: fullName,
-            company_id: form.company_id,
-            branch_id: form.branch_id || null,
-            department_id: form.department_id || null,
-            country_iso2: form.country_iso2 || null,
-            employee_type_code: form.employee_type_code || null,
-            work_shift_code: form.work_shift_code || null,
-            education_level_code: form.education_level_code || null,
-            marital_status_code: form.marital_status_code || null,
-            status: form.status || "active",
-          })
-          .select("employee_code")
-          .single();
-
+        const query = employeeEditingId
+          ? supabase.from("employees").update(payload).eq("id", employeeEditingId)
+          : supabase.from("employees").insert(payload);
+        const { data, error } = await query.select("id,employee_code").single();
         if (error) throw error;
 
         setModalOpen(false);
         setForm({});
+        setEmployeeEditingId(null);
         setEmployeeRefresh(value => value + 1);
-        setToast("Employee created. ID: " + data.employee_code);
+        setToast(employeeEditingId ? "Employee updated: " + data.employee_code : "Employee created. ID: " + data.employee_code);
         window.setTimeout(() => setToast(""), 4500);
       } catch (error) {
-        setToast(error?.message || "Could not create employee.");
+        setToast(error?.message || (employeeEditingId ? "Could not update employee." : "Could not create employee."));
       } finally {
         setEmployeeSaving(false);
       }
@@ -1455,7 +1476,7 @@ function AdminDashboard({ profile }) {
                 <section className="ca-table-card">
                   <div className="ca-table-toolbar"><div className="ca-table-context"><b>{currentConfig.title}</b><span>{filteredRows.length} records</span></div><div className="ca-table-tools"><button type="button" className="ca-filter-button" onClick={exportRows}><Download size={15}/> Export</button>{(modalFields[active] || active === "branches") && <button type="button" className="ca-button primary" onClick={() => openCreate()}><Plus size={16}/>{currentConfig.action}</button>}<label className="ca-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={"Search "+currentConfig.title.toLowerCase()}/></label><button type="button" className="ca-filter-button" onClick={() => setSearch("")}><Filter size={15}/> Clear</button></div></div>
                   <div className="ca-table-wrap"><table><thead><tr>{currentConfig.columns.map(([,label]) => <th key={label}>{label}</th>)}</tr></thead><tbody>
-                    {pageRows(filteredRows).map((row,index) => <tr key={row.id || index}>{currentConfig.columns.map(([key]) => <td key={key}>{active === "jobs" && key === "applicants" ? <button type="button" className="ca-applicant-count-link" onClick={() => choosePage("applicants",{jobId:row.id})}><Users size={13}/><b>{row.applicants ?? 0}</b><span>View applicants</span></button> : active === "branches" && key === "actions" ? <button type="button" className="ca-branch-view-button" onClick={() => setSelectedBranch(row)}><Eye size={13}/>View</button> : key==="status" || key==="stage" ? <StatusTag value={row[key]}/> : ["name","title","candidate","employee","action"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> : row[key] || "—"}</td>)}</tr>)}
+                    {pageRows(filteredRows).map((row,index) => <tr key={row.id || index}>{currentConfig.columns.map(([key]) => <td key={key}>{active === "jobs" && key === "applicants" ? <button type="button" className="ca-applicant-count-link" onClick={() => choosePage("applicants",{jobId:row.id})}><Users size={13}/><b>{row.applicants ?? 0}</b><span>View applicants</span></button> : active === "branches" && key === "actions" ? <button type="button" className="ca-branch-view-button" onClick={() => setSelectedBranch(row)}><Eye size={13}/>View</button> : active === "employees" && key === "actions" ? <div className="ca-row-actions"><button type="button" className="ca-master-edit" onClick={() => setSelectedEmployee(row.employeeRecord)}><Eye size={13}/>View</button><button type="button" className="ca-master-edit" onClick={() => {const employee=row.employeeRecord;setEmployeeEditingId(employee.id);setForm({full_name:employee.full_name||"",company_id:employee.company_id||"",branch_id:employee.branch_id||"",department_id:employee.department_id||"",country_iso2:employee.country_iso2||"",employee_type_code:employee.employee_type_code||"",work_shift_code:employee.work_shift_code||"",education_level_code:employee.education_level_code||"",marital_status_code:employee.marital_status_code||"",email:employee.email||"",phone:employee.phone||"",job_title:employee.job_title||"",joining_date:employee.joining_date||"",compensation_amount:employee.compensation_amount??"",compensation_currency:employee.compensation_currency||"",compensation_frequency:employee.compensation_frequency||"annual",status:employee.status||"active"});setModalOpen(true);}}><Pencil size={13}/>Edit</button></div> : key==="status" || key==="stage" ? <StatusTag value={row[key]}/> : ["name","title","candidate","employee","action"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> : row[key] || "—"}</td>)}</tr>)}
                     {!filteredRows.length && <tr><td className="ca-empty" colSpan={currentConfig.columns.length}>{active === "branches" && branchesLoading ? "Loading branches..." : active === "branches" && branchLoadError ? branchLoadError : active === "employees" && employeesLoading ? "Loading employees..." : active === "employees" && employeeLoadError ? employeeLoadError : active === "jobs" && jobsLoading ? "Loading job listings..." : active === "jobs" && jobLoadError ? jobLoadError : active === "departments" && departmentsLoading ? "Loading departments..." : active === "departments" && departmentLoadError ? departmentLoadError : "No records available."}</td></tr>}
                   </tbody></table></div>
                   {renderPagination(filteredRows.length)}
@@ -1471,8 +1492,8 @@ function AdminDashboard({ profile }) {
 
       {modalOpen && (
         <div className="ca-modal-backdrop" onMouseDown={() => setModalOpen(false)}>
-          <section className={"ca-modal " + (active === "jobs" ? "ca-job-modal" : active === "master_data" ? "ca-master-modal" : "")} role="dialog" aria-modal="true" aria-labelledby="ca-modal-title" onMouseDown={event => event.stopPropagation()}>
-            <div className="ca-modal-heading"><div><span className="ca-eyebrow">{active === "master_data" ? "REFERENCE DATA" : "NEW RECORD"}</span><h2 id="ca-modal-title">{active === "master_data" ? (masterDataEditingKey !== null ? "Edit " : "Add ") + masterDataCatalogs[masterDataKey].label : pageConfig[active]?.action || "Create record"}</h2><p>{active === "master_data" ? "These values are shared across forms. Deactivate records instead of deleting referenced values." : active === "branches" ? "The database will assign the next Branch ID automatically." : active === "employees" ? "The database will generate and assign the Employee ID automatically." : active === "jobs" ? "Create a vacancy with company, department, location and application details." : active === "departments" ? "Create a department and assign it to an active company." : "Record creation is unavailable until secure database storage is connected."}</p></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Close dialog"><X size={19}/></button></div>
+          <section className={"ca-modal " + (active === "jobs" ? "ca-job-modal" : active === "master_data" ? "ca-master-modal" : active === "employees" ? "ca-employee-modal" : "")} role="dialog" aria-modal="true" aria-labelledby="ca-modal-title" onMouseDown={event => event.stopPropagation()}>
+            <div className="ca-modal-heading"><div><span className="ca-eyebrow">{active === "master_data" ? "REFERENCE DATA" : "NEW RECORD"}</span><h2 id="ca-modal-title">{active === "master_data" ? (masterDataEditingKey !== null ? "Edit " : "Add ") + masterDataCatalogs[masterDataKey].label : active === "employees" && employeeEditingId ? "Edit employee" : pageConfig[active]?.action || "Create record"}</h2><p>{active === "master_data" ? "These values are shared across forms. Deactivate records instead of deleting referenced values." : active === "branches" ? "The database will assign the next Branch ID automatically." : active === "employees" ? employeeEditingId ? "Update the employee record. The Employee ID is protected and cannot be changed." : "The database will generate and assign the Employee ID automatically." : active === "jobs" ? "Create a vacancy with company, department, location and application details." : active === "departments" ? "Create a department and assign it to an active company." : "Record creation is unavailable until secure database storage is connected."}</p></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Close dialog"><X size={19}/></button></div>
             <form onSubmit={submitRecord}>
               {active === "master_data" ? (
                 <div className="ca-branch-fields ca-master-data-fields">
@@ -1537,6 +1558,10 @@ function AdminDashboard({ profile }) {
                 <>
                   <div className="ca-branch-fields">
                     <label>Employee name<input required minLength={2} maxLength={100} value={form.full_name || ""} onChange={event => setForm(current => ({...current,full_name:event.target.value}))} placeholder="Enter full name"/></label>
+                    <label>Email address<input type="email" maxLength={254} value={form.email || ""} onChange={event => setForm(current => ({...current,email:event.target.value}))} placeholder="employee@company.com"/></label>
+                    <label>Phone number<input type="tel" maxLength={40} value={form.phone || ""} onChange={event => setForm(current => ({...current,phone:event.target.value}))} placeholder="Include country code"/></label>
+                    <label>Job title<input maxLength={120} value={form.job_title || ""} onChange={event => setForm(current => ({...current,job_title:event.target.value}))} placeholder="e.g. Software Engineer"/></label>
+                    <label>Joining date<input type="date" value={form.joining_date || ""} onChange={event => setForm(current => ({...current,joining_date:event.target.value}))}/></label>
                     <label>Company<select required value={form.company_id || ""} onChange={event => setForm(current => ({...current,company_id:event.target.value,branch_id:"",department_id:""}))}>
                       <option value="" disabled>Select company</option>
                       {employeeCompanies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
@@ -1568,6 +1593,11 @@ function AdminDashboard({ profile }) {
                     <label>Marital status<select value={form.marital_status_code || ""} onChange={event => setForm(current => ({...current,marital_status_code:event.target.value}))}>
                       <option value="">Not specified</option>
                       {employeeMaritalStatuses.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
+                    </select></label>
+                    <label>Compensation amount<input type="number" min="0" step="0.01" value={form.compensation_amount ?? ""} onChange={event => setForm(current => ({...current,compensation_amount:event.target.value}))} placeholder="Optional"/></label>
+                    <label>Compensation currency<input maxLength={3} value={form.compensation_currency || ""} onChange={event => setForm(current => ({...current,compensation_currency:event.target.value.toUpperCase()}))} placeholder="e.g. GBP"/></label>
+                    <label>Compensation frequency<select value={form.compensation_frequency || "annual"} onChange={event => setForm(current => ({...current,compensation_frequency:event.target.value}))}>
+                      <option value="annual">Annual</option><option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="hourly">Hourly</option>
                     </select></label>
                     <label>Status<select required value={form.status || "active"} onChange={event => setForm(current => ({...current,status:event.target.value}))}>
                       <option value="active">Active</option>
@@ -1637,7 +1667,7 @@ function AdminDashboard({ profile }) {
               <div className="ca-modal-actions">
                 <button type="button" className="ca-button secondary" onClick={() => setModalOpen(false)}>Cancel</button>
                 <button type="submit" className="ca-button primary" disabled={(active === "branches" && branchSaving) || (active === "employees" && employeeSaving) || (active === "jobs" && jobSaving) || (active === "departments" && departmentSaving) || (active === "master_data" && masterDataSaving)}>
-                  <Plus size={16}/>{active === "branches" ? (branchSaving ? "Creating..." : "Create branch") : active === "employees" ? (employeeSaving ? "Creating..." : "Create employee") : active === "jobs" ? (jobSaving ? "Saving..." : form.status === "open" ? "Publish job" : "Save job draft") : active === "departments" ? (departmentSaving ? "Creating..." : "Create department") : active === "master_data" ? (masterDataSaving ? "Saving..." : masterDataEditingKey !== null ? "Save changes" : "Create record") : "Continue"}
+                  <Plus size={16}/>{active === "branches" ? (branchSaving ? "Creating..." : "Create branch") : active === "employees" ? (employeeSaving ? "Saving..." : employeeEditingId ? "Save employee" : "Create employee") : active === "jobs" ? (jobSaving ? "Saving..." : form.status === "open" ? "Publish job" : "Save job draft") : active === "departments" ? (departmentSaving ? "Creating..." : "Create department") : active === "master_data" ? (masterDataSaving ? "Saving..." : masterDataEditingKey !== null ? "Save changes" : "Create record") : "Continue"}
                 </button>
               </div>
             </form>
@@ -1727,6 +1757,36 @@ function AdminDashboard({ profile }) {
               <button type="button" className="ca-button primary" onClick={saveApplicantReview} disabled={applicantSaving}>
                 <Check size={15}/>{applicantSaving ? "Saving..." : "Save review"}
               </button>
+            </div>
+          </section>
+        </div>
+      )}
+      {selectedEmployee && (
+        <div className="ca-modal-backdrop" onMouseDown={() => setSelectedEmployee(null)}>
+          <section className="ca-modal ca-employee-detail-modal" role="dialog" aria-modal="true" aria-labelledby="ca-employee-detail-title" onMouseDown={event => event.stopPropagation()}>
+            <div className="ca-modal-heading">
+              <div><span className="ca-eyebrow">EMPLOYEE PROFILE</span><h2 id="ca-employee-detail-title">{selectedEmployee.full_name}</h2><p>{selectedEmployee.employee_code} · {selectedEmployee.job_title || "Employee"}</p></div>
+              <button type="button" onClick={() => setSelectedEmployee(null)} aria-label="Close employee details"><X size={19}/></button>
+            </div>
+            <div className="ca-employee-detail-grid">
+              <div className="ca-employee-detail-id"><small>EMPLOYEE ID</small><b>{selectedEmployee.employee_code}</b></div>
+              <div><small>STATUS</small><StatusTag value={selectedEmployee.status}/></div>
+              <div><small>EMAIL</small><b>{selectedEmployee.email || "—"}</b></div>
+              <div><small>PHONE</small><b>{selectedEmployee.phone || "—"}</b></div>
+              <div><small>COMPANY</small><b>{employeeCompanies.find(item => item.id === selectedEmployee.company_id)?.name || "—"}</b></div>
+              <div><small>BRANCH</small><b>{employeeBranches.find(item => item.id === selectedEmployee.branch_id)?.name || "—"}</b></div>
+              <div><small>DEPARTMENT</small><b>{employeeDepartments.find(item => item.id === selectedEmployee.department_id)?.name || "—"}</b></div>
+              <div><small>COUNTRY</small><b>{employeeCountries.find(item => item.iso2 === selectedEmployee.country_iso2)?.name || "—"}</b></div>
+              <div><small>EMPLOYEE TYPE</small><b>{employeeTypes.find(item => item.code === selectedEmployee.employee_type_code)?.name || "—"}</b></div>
+              <div><small>WORK SHIFT</small><b>{employeeShifts.find(item => item.code === selectedEmployee.work_shift_code)?.name || "—"}</b></div>
+              <div><small>EDUCATION</small><b>{employeeEducationLevels.find(item => item.code === selectedEmployee.education_level_code)?.name || "—"}</b></div>
+              <div><small>MARITAL STATUS</small><b>{employeeMaritalStatuses.find(item => item.code === selectedEmployee.marital_status_code)?.name || "—"}</b></div>
+              <div><small>JOINING DATE</small><b>{selectedEmployee.joining_date || "—"}</b></div>
+              <div><small>COMPENSATION</small><b>{selectedEmployee.compensation_amount == null ? "—" : [selectedEmployee.compensation_currency,selectedEmployee.compensation_amount,selectedEmployee.compensation_frequency].filter(Boolean).join(" · ")}</b></div>
+            </div>
+            <div className="ca-modal-actions">
+              <button type="button" className="ca-button secondary" onClick={() => setSelectedEmployee(null)}>Close</button>
+              <button type="button" className="ca-button primary" onClick={() => {const employee=selectedEmployee;setSelectedEmployee(null);setEmployeeEditingId(employee.id);setForm({full_name:employee.full_name||"",company_id:employee.company_id||"",branch_id:employee.branch_id||"",department_id:employee.department_id||"",country_iso2:employee.country_iso2||"",employee_type_code:employee.employee_type_code||"",work_shift_code:employee.work_shift_code||"",education_level_code:employee.education_level_code||"",marital_status_code:employee.marital_status_code||"",email:employee.email||"",phone:employee.phone||"",job_title:employee.job_title||"",joining_date:employee.joining_date||"",compensation_amount:employee.compensation_amount??"",compensation_currency:employee.compensation_currency||"",compensation_frequency:employee.compensation_frequency||"annual",status:employee.status||"active"});setModalOpen(true);}}><Pencil size={15}/>Edit employee</button>
             </div>
           </section>
         </div>
