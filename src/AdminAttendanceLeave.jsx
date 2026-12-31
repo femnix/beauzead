@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Clock3, Check, X, RefreshCw, AlertCircle, CheckCircle2 } from "lucide-react";
+import { CalendarDays, Clock3, Check, X, RefreshCw, AlertCircle, CheckCircle2, LoaderCircle } from "lucide-react";
 import { supabase } from "./supabase";
 import "./AdminPeopleOperations.css";
 
@@ -18,31 +18,37 @@ export default function AdminAttendanceLeave({profile}){
  const [notes,setNotes]=useState({});
  const load=useCallback(async()=>{
   setLoading(true);setError("");
-  const [a,l]=await Promise.all([
-   supabase.from("attendance_records").select("id,attendance_date,clock_in_at,clock_out_at,worked_seconds,employee:employees(full_name,employee_code,job_title,company:companies(name),branch:branches(name))").order("attendance_date",{ascending:false}).limit(250),
-   supabase.from("leave_requests").select("id,employee_id,leave_type_code,start_date,end_date,reason,status,created_at,reviewer_note,employee:employees(full_name,employee_code,job_title,company:companies(name),branch:branches(name)),leave_type:leave_types(name)").order("created_at",{ascending:false}).limit(250)
-  ]);
-  if(a.error||l.error)setError(a.error?.message||l.error?.message||"Could not load people operations.");
-  else{setAttendance(a.data||[]);setLeaves(l.data||[]);}
-  setLoading(false);
- },[]);
+  try{
+   const [a,l]=await Promise.all([
+    supabase.from("attendance_records").select("id,attendance_date,clock_in_at,clock_out_at,worked_seconds,employee:employees(full_name,employee_code,job_title,company:companies(name),branch:branches(name))").order("attendance_date",{ascending:false}).limit(250),
+    supabase.from("leave_requests").select("id,employee_id,leave_type_code,start_date,end_date,reason,status,created_at,reviewer_note,employee:employees(full_name,employee_code,job_title,company:companies(name),branch:branches(name)),leave_type:leave_types(name)").order("created_at",{ascending:false}).limit(250)
+   ]);
+   if(a.error||l.error)throw new Error(a.error?.message||l.error?.message||"Could not load people operations.");
+   setAttendance(a.data||[]);setLeaves(l.data||[]);
+  }catch(e){setError(e?.message||"Could not load people operations.");}
+  finally{setLoading(false);}
+
  useEffect(()=>{load();},[load]);
  const review=async(row,status)=>{
-  setBusy(row.id);setNotice("");
-  const {error:updateError}=await supabase.from("leave_requests").update({
-   status,reviewer_id:profile.id,reviewed_at:new Date().toISOString(),reviewer_note:(notes[row.id]||"").trim()||null
-  }).eq("id",row.id).eq("status","pending");
-  if(updateError)setNotice(updateError.message);
-  else{setNotice("Leave request "+status+".");await load();}
-  setBusy("");
+  setBusy(row.id);setNotice("");setError("");
+  try{
+   const {data,error:updateError}=await supabase.from("leave_requests").update({
+    status,reviewer_id:profile.id,reviewed_at:new Date().toISOString(),reviewer_note:(notes[row.id]||"").trim()||null
+   }).eq("id",row.id).eq("status","pending").select("id").maybeSingle();
+   if(updateError)throw updateError;
+   if(!data)throw new Error("This leave request has already been reviewed. Refresh the records.");
+   setNotice("Leave request "+status+".");
+   await load();
+  }catch(e){setNotice(e?.message||"Could not update the leave request.");}
+  finally{setBusy("");}
  };
  const pending=leaves.filter(row=>row.status==="pending").length;
  return <section className="people-ops">
-  <div className="people-ops-heading"><div><span className="ca-eyebrow">WORKFORCE OPERATIONS</span><h1>Attendance & leave</h1><p>Review server-recorded attendance and action employee leave requests.</p></div><button className="ca-filter-button" onClick={load}><RefreshCw size={14}/>Refresh</button></div>
+  <div className="people-ops-heading"><div><span className="ca-eyebrow">WORKFORCE OPERATIONS</span><h1>Attendance & leave</h1><p>Review server-recorded attendance and action employee leave requests.</p></div><button className="ca-filter-button" onClick={load} disabled={loading} aria-busy={loading}>{loading?<LoaderCircle size={14} className="spin"/>:<RefreshCw size={14}/>} {loading?"Loading…":"Refresh"}</button></div>
   <div className="people-ops-tabs"><button className={tab==="leave"?"active":""} onClick={()=>setTab("leave")}>Leave requests <b>{pending}</b></button><button className={tab==="attendance"?"active":""} onClick={()=>setTab("attendance")}>Attendance records</button></div>
   {notice&&<div className="people-ops-notice"><CheckCircle2 size={15}/>{notice}</div>}
   {error&&<div className="people-ops-error"><AlertCircle size={16}/>{error}</div>}
-  {loading?<div className="people-ops-empty">Loading live records from Supabase…</div>:tab==="leave"?(
+  {loading?<div className="people-ops-empty" role="status" aria-live="polite"><LoaderCircle size={18} className="spin"/> Loading live records from Supabase…</div>:tab==="leave"?(
    <div className="people-ops-list">{leaves.map(row=><article className="people-ops-card" key={row.id}>
     <div className="people-ops-card-top"><div><b>{row.employee?.full_name||"Employee"}</b><small>{row.employee?.employee_code||"—"} · {row.employee?.job_title||"—"} · {row.employee?.branch?.name||"Branch not set"}</small></div><span className={"people-ops-status "+row.status}>{row.status}</span></div>
     <div className="people-ops-leave-facts"><div><small>LEAVE TYPE</small><b>{row.leave_type?.name||row.leave_type_code}</b></div><div><small>DATES</small><b>{dateText(row.start_date)} – {dateText(row.end_date)}</b></div><div><small>SUBMITTED</small><b>{dateTime(row.created_at)}</b></div></div>
