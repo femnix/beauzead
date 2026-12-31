@@ -1158,26 +1158,35 @@ function AdminDashboard({ profile }) {
   const openApplicant = async applicantId => {
     setApplicantsLoading(true);
     setApplicantsLoadError("");
-    const [{ data, error }, { data: emailLogs }] = await Promise.all([
-      supabase
-        .from("job_applications")
-        .select("id,job_id,full_name,email,phone,cv_path,cv_file_name,cv_content_type,cv_size_bytes,status,internal_notes,employee_id,created_at,reviewed_at,status_email_status,status_email_for,status_email_sent_at,status_email_last_error,job:jobs!job_applications_job_id_fkey(title,company_id,department_id,company:companies(name),department:departments(name))")
-        .eq("id", applicantId)
-        .maybeSingle(),
-      supabase
-        .from("job_application_email_logs")
-        .select("id,recipient_email,status_value,result,provider_message_id,error_message,created_at,sent_at")
-        .eq("application_id", applicantId)
-        .order("created_at", { ascending: false })
-        .limit(10),
-    ]);
-    setApplicantsLoading(false);
+    try {
+      const [
+        { data, error },
+        { data: emailLogs, error: emailLogsError },
+      ] = await Promise.all([
+        supabase
+          .from("job_applications")
+          .select("id,job_id,full_name,email,phone,cv_path,cv_file_name,cv_content_type,cv_size_bytes,status,internal_notes,employee_id,created_at,reviewed_at,status_email_status,status_email_for,status_email_sent_at,status_email_last_error,job:jobs!job_applications_job_id_fkey(title,company_id,department_id,company:companies(name),department:departments(name))")
+          .eq("id", applicantId)
+          .maybeSingle(),
+        supabase
+          .from("job_application_email_logs")
+          .select("id,recipient_email,status_value,result,provider_message_id,error_message,created_at,sent_at")
+          .eq("application_id", applicantId)
+          .order("created_at", { ascending: false })
+          .limit(10),
+      ]);
 
-    if (error || !data) {
-      setToast(error?.message || "Could not load applicant details.");
-      return;
+      if (error) throw error;
+      if (!data) throw new Error("This application could not be found or is outside your access scope.");
+      if (emailLogsError) console.warn("Could not load applicant email history:", emailLogsError);
+      setSelectedApplicant({ ...data, persistedStatus: data.status, emailLogs: emailLogs || [] });
+    } catch (error) {
+      const message = error?.message || "Could not load applicant details.";
+      setApplicantsLoadError(message);
+      setToast(message);
+    } finally {
+      setApplicantsLoading(false);
     }
-    setSelectedApplicant({ ...data, persistedStatus: data.status, emailLogs: emailLogs || [] });
   };
 
   const downloadApplicantCv = async () => {
