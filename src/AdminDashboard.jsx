@@ -43,7 +43,7 @@ const navGroups = [
 
 const pageConfig = {
   users: { title: "User management", eyebrow: "PEOPLE", description: "Manage portal accounts, access status and company assignments.", action: "Add user", columns: [["name","Name"],["userId","User ID"],["role","Role"],["company","Company"],["status","Status"],["lastActive","Last active"]] },
-  employees: { title: "Employees", eyebrow: "PEOPLE", description: "Maintain employee records, reporting lines and employment details.", action: "Add employee", columns: [["name","Employee"],["employeeId","Employee ID"],["email","Email"],["jobTitle","Job title"],["department","Department"],["employeeType","Employee type"],["workShift","Work shift"],["country","Country"],["educationLevel","Education"],["maritalStatus","Marital status"],["company","Company"],["branch","Branch"],["status","Status"],["actions","Actions"]] },
+  employees: { title: "Employees", eyebrow: "PEOPLE", description: "Maintain employee records, reporting lines and employment details.", action: "Add employee", columns: [["name","Employee"],["employeeId","Employee ID"],["email","Email"],["jobTitle","Designation"],["salary","Salary"],["department","Department"],["employeeType","Employee type"],["workShift","Work shift"],["country","Country"],["educationLevel","Education"],["maritalStatus","Marital status"],["company","Company"],["branch","Branch"],["status","Status"],["actions","Actions"]] },
   jobs: { title: "Job listings", eyebrow: "TALENT ACQUISITION", description: "Create vacancies and monitor applications across the group.", action: "Create job", columns: [["title","Position"],["jobCategory","Job category"],["department","Department"],["company","Company"],["employmentType","Employment type"],["workArrangement","Work arrangement"],["applicants","Applicants"],["location","Location"],["status","Status"]] },
   applicants: { title: "Applicants", eyebrow: "TALENT ACQUISITION", description: "Review public job applications, applicant details and uploaded CVs.", action: "Export applicants", columns: [["name","Applicant"],["position","Applied for"],["email","Email"],["phone","Contact number"],["applied","Applied"],["status","Status"]] },
   interviews: { title: "Interviews", eyebrow: "TALENT ACQUISITION", description: "Coordinate interview schedules, panels and candidate outcomes.", action: "Schedule interview", columns: [["candidate","Candidate"],["position","Position"],["interviewer","Interviewer"],["date","Date"],["time","Time"],["status","Status"]] },
@@ -441,6 +441,7 @@ function AdminDashboard({ profile }) {
           status: employee.status,
           email: employee.email || "—",
           jobTitle: employee.job_title || "—",
+          salary: [employee.compensation_currency, employee.compensation_amount, employee.compensation_frequency].filter(value => value !== null && value !== undefined && value !== "").join(" / ") || "—",
           employeeRecord: employee,
         })),
       }));
@@ -819,7 +820,7 @@ function AdminDashboard({ profile }) {
       id === "branches"
         ? { company_id: profile?.company_id || "" }
         : id === "employees"
-          ? { company_id: profile?.company_id || "", status: "active" }
+          ? { company_id: profile?.company_id || "", status: "active", compensation_frequency: "monthly" }
           : id === "jobs"
             ? { company_id: profile?.company_id || "", status: "draft", openings: "1", employment_type: jobEmploymentTypes[0]?.code || "", workplace_type: jobWorkArrangements[0]?.code || "", job_category_code: "" }
             : id === "departments"
@@ -946,21 +947,21 @@ function AdminDashboard({ profile }) {
 
     if (active === "employees") {
       const fullName = (form.full_name || "").trim();
-      if (fullName.length < 2 || fullName.length > 100 || !form.company_id) {
-        setToast("Enter an employee name and select a company.");
+      if (fullName.length < 2 || fullName.length > 100 || !form.company_id || !form.branch_id || !(form.job_title || "").trim() || !form.joining_date) {
+        setToast("Enter the employee name, designation and joining date, then select a company and branch.");
         return;
       }
 
       const compensationAmount = form.compensation_amount === "" || form.compensation_amount == null ? null : Number(form.compensation_amount);
       const compensationCurrency = (form.compensation_currency || "").trim().toUpperCase();
-      if (compensationAmount !== null && (!Number.isFinite(compensationAmount) || compensationAmount < 0 || !/^[A-Z]{3}$/.test(compensationCurrency))) {
-        setToast("Enter a valid compensation amount and three-letter currency code.");
+      if (compensationAmount === null || !Number.isFinite(compensationAmount) || compensationAmount < 0 || !/^[A-Z]{3}$/.test(compensationCurrency) || !["hourly","weekly","monthly"].includes(form.compensation_frequency)) {
+        setToast("Enter a valid salary, three-letter currency code and salary frequency.");
         return;
       }
       const payload = {
         full_name: fullName,
         company_id: form.company_id,
-        branch_id: form.branch_id || null,
+        branch_id: form.branch_id,
         department_id: form.department_id || null,
         country_iso2: form.country_iso2 || null,
         employee_type_code: form.employee_type_code || null,
@@ -969,11 +970,11 @@ function AdminDashboard({ profile }) {
         marital_status_code: form.marital_status_code || null,
         email: (form.email || "").trim().toLowerCase() || null,
         phone: (form.phone || "").trim() || null,
-        job_title: (form.job_title || "").trim() || null,
-        joining_date: form.joining_date || null,
+        job_title: (form.job_title || "").trim(),
+        joining_date: form.joining_date,
         compensation_amount: compensationAmount,
-        compensation_currency: compensationAmount === null ? null : compensationCurrency,
-        compensation_frequency: compensationAmount === null ? null : (form.compensation_frequency || "annual"),
+        compensation_currency: compensationCurrency,
+        compensation_frequency: form.compensation_frequency,
         status: form.status || "active",
         updated_at: new Date().toISOString(),
       };
@@ -1560,14 +1561,14 @@ function AdminDashboard({ profile }) {
                     <label>Employee name<input required minLength={2} maxLength={100} value={form.full_name || ""} onChange={event => setForm(current => ({...current,full_name:event.target.value}))} placeholder="Enter full name"/></label>
                     <label>Email address<input type="email" maxLength={254} value={form.email || ""} onChange={event => setForm(current => ({...current,email:event.target.value}))} placeholder="employee@company.com"/></label>
                     <label>Phone number<input type="tel" maxLength={40} value={form.phone || ""} onChange={event => setForm(current => ({...current,phone:event.target.value}))} placeholder="Include country code"/></label>
-                    <label>Job title<input maxLength={120} value={form.job_title || ""} onChange={event => setForm(current => ({...current,job_title:event.target.value}))} placeholder="e.g. Software Engineer"/></label>
-                    <label>Joining date<input type="date" value={form.joining_date || ""} onChange={event => setForm(current => ({...current,joining_date:event.target.value}))}/></label>
+                    <label>Designation<input required maxLength={120} value={form.job_title || ""} onChange={event => setForm(current => ({...current,job_title:event.target.value}))} placeholder="e.g. Software Engineer"/></label>
+                    <label>Joining date<input required type="date" value={form.joining_date || ""} onChange={event => setForm(current => ({...current,joining_date:event.target.value}))}/></label>
                     <label>Company<select required value={form.company_id || ""} onChange={event => setForm(current => ({...current,company_id:event.target.value,branch_id:"",department_id:""}))}>
                       <option value="" disabled>Select company</option>
                       {employeeCompanies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
                     </select></label>
-                    <label>Branch<select value={form.branch_id || ""} onChange={event => setForm(current => ({...current,branch_id:event.target.value}))}>
-                      <option value="">No branch assigned</option>
+                    <label>Branch<select required value={form.branch_id || ""} onChange={event => setForm(current => ({...current,branch_id:event.target.value}))}>
+                      <option value="" disabled>Select branch</option>
                       {employeeBranches.filter(branch => branch.company_id === form.company_id).map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                     </select></label>
                     <label>Department<select value={form.department_id || ""} onChange={event => setForm(current => ({...current,department_id:event.target.value}))}>
@@ -1594,10 +1595,10 @@ function AdminDashboard({ profile }) {
                       <option value="">Not specified</option>
                       {employeeMaritalStatuses.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
                     </select></label>
-                    <label>Compensation amount<input type="number" min="0" step="0.01" value={form.compensation_amount ?? ""} onChange={event => setForm(current => ({...current,compensation_amount:event.target.value}))} placeholder="Optional"/></label>
-                    <label>Compensation currency<input maxLength={3} value={form.compensation_currency || ""} onChange={event => setForm(current => ({...current,compensation_currency:event.target.value.toUpperCase()}))} placeholder="e.g. GBP"/></label>
-                    <label>Compensation frequency<select value={form.compensation_frequency || "annual"} onChange={event => setForm(current => ({...current,compensation_frequency:event.target.value}))}>
-                      <option value="annual">Annual</option><option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="hourly">Hourly</option>
+                    <label>Salary amount<input required type="number" min="0" step="0.01" value={form.compensation_amount ?? ""} onChange={event => setForm(current => ({...current,compensation_amount:event.target.value}))} placeholder="Enter salary amount"/></label>
+                    <label>Salary currency<input required minLength={3} maxLength={3} value={form.compensation_currency || ""} onChange={event => setForm(current => ({...current,compensation_currency:event.target.value.toUpperCase()}))} placeholder="e.g. GBP"/></label>
+                    <label>Salary calculation<select required value={form.compensation_frequency || "monthly"} onChange={event => setForm(current => ({...current,compensation_frequency:event.target.value}))}>
+                      <option value="hourly">Hourly</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
                     </select></label>
                     <label>Status<select required value={form.status || "active"} onChange={event => setForm(current => ({...current,status:event.target.value}))}>
                       <option value="active">Active</option>
@@ -1782,7 +1783,7 @@ function AdminDashboard({ profile }) {
               <div><small>EDUCATION</small><b>{employeeEducationLevels.find(item => item.code === selectedEmployee.education_level_code)?.name || "—"}</b></div>
               <div><small>MARITAL STATUS</small><b>{employeeMaritalStatuses.find(item => item.code === selectedEmployee.marital_status_code)?.name || "—"}</b></div>
               <div><small>JOINING DATE</small><b>{selectedEmployee.joining_date || "—"}</b></div>
-              <div><small>COMPENSATION</small><b>{selectedEmployee.compensation_amount == null ? "—" : [selectedEmployee.compensation_currency,selectedEmployee.compensation_amount,selectedEmployee.compensation_frequency].filter(Boolean).join(" · ")}</b></div>
+              <div><small>SALARY</small><b>{selectedEmployee.compensation_amount == null ? "—" : [selectedEmployee.compensation_currency,selectedEmployee.compensation_amount,selectedEmployee.compensation_frequency].filter(Boolean).join(" · ")}</b></div>
             </div>
             <div className="ca-modal-actions">
               <button type="button" className="ca-button secondary" onClick={() => setSelectedEmployee(null)}>Close</button>
