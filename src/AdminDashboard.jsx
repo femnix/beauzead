@@ -229,6 +229,10 @@ function AdminDashboard({ profile }) {
   const [employeeSaving, setEmployeeSaving] = useState(false);
   const [employeeEditingId, setEmployeeEditingId] = useState(null);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
+  const [credentialEmployee, setCredentialEmployee] = useState(null);
+  const [credentialForm, setCredentialForm] = useState({ userId: "", password: "" });
+  const [credentialSaving, setCredentialSaving] = useState(false);
+  const [credentialResult, setCredentialResult] = useState(null);
   const [jobsLoading, setJobsLoading] = useState(false);
   const [jobLoadError, setJobLoadError] = useState("");
   const [jobCompanies, setJobCompanies] = useState([]);
@@ -276,6 +280,9 @@ function AdminDashboard({ profile }) {
   const personName = profile?.full_name || "Administrator";
   const roleLabel = (profile?.role_code || "super_admin").replaceAll("_", " ");
   const currentConfig = pageConfig[active];
+  const employeeLoginProfile = selectedEmployee
+    ? (Array.isArray(selectedEmployee.login_profile) ? selectedEmployee.login_profile[0] : selectedEmployee.login_profile)
+    : null;
 
   useEffect(() => {
     if (!sidebarOpen) return undefined;
@@ -376,7 +383,7 @@ function AdminDashboard({ profile }) {
       ] = await Promise.all([
         supabase
           .from("employees")
-          .select("id,employee_code,full_name,company_id,branch_id,department_id,status,country_iso2,employee_type_code,work_shift_code,education_level_code,marital_status_code,email,phone,job_title,joining_date,compensation_amount,compensation_currency,compensation_frequency,created_at,company:companies(name),branch:branches(name),department:departments(name),country:countries!employees_country_iso2_fkey(name),employee_type:employee_types!employees_employee_type_code_fkey(name),work_shift:work_shifts!employees_work_shift_code_fkey(name),education_level:education_levels!employees_education_level_code_fkey(name),marital_status:marital_statuses!employees_marital_status_code_fkey(name)")
+          .select("id,employee_code,full_name,company_id,branch_id,department_id,status,country_iso2,employee_type_code,work_shift_code,education_level_code,marital_status_code,email,phone,job_title,joining_date,compensation_amount,compensation_currency,compensation_frequency,created_at,company:companies(name),branch:branches(name),department:departments(name),country:countries!employees_country_iso2_fkey(name),employee_type:employee_types!employees_employee_type_code_fkey(name),work_shift:work_shifts!employees_work_shift_code_fkey(name),education_level:education_levels!employees_education_level_code_fkey(name),marital_status:marital_statuses!employees_marital_status_code_fkey(name),login_profile:user_profiles!user_profiles_employee_id_fkey(id,user_id,must_change_password,is_active)")
           .order("created_at", { ascending: false }),
         supabase
           .from("companies")
@@ -1116,6 +1123,36 @@ function AdminDashboard({ profile }) {
     window.setTimeout(() => setToast(""), 3500);
   };
 
+  const createEmployeeLogin = async event => {
+    event.preventDefault();
+    if (!credentialEmployee) return;
+    setCredentialSaving(true);
+    setCredentialResult(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-auth", {
+        body: {
+          action: "create-employee-credentials",
+          employeeId: credentialEmployee.id,
+          userId: credentialForm.userId,
+          password: credentialForm.password,
+        },
+      });
+      if (error) {
+        let message = error.message || "Could not create employee credentials.";
+        try { const payload = await error.context?.json?.(); if (payload?.error) message = payload.error; } catch {}
+        throw new Error(message);
+      }
+      if (!data?.success) throw new Error(data?.error || "Could not create employee credentials.");
+      setCredentialResult({ userId: data.userId, employeeName: data.employeeName });
+      setEmployeeRefresh(value => value + 1);
+    } catch (error) {
+      setToast(error?.message || "Could not create employee credentials.");
+      window.setTimeout(() => setToast(""), 5000);
+    } finally {
+      setCredentialSaving(false);
+    }
+  };
+
   const openApplicant = async applicantId => {
     setApplicantsLoading(true);
     setApplicantsLoadError("");
@@ -1787,8 +1824,31 @@ function AdminDashboard({ profile }) {
             </div>
             <div className="ca-modal-actions">
               <button type="button" className="ca-button secondary" onClick={() => setSelectedEmployee(null)}>Close</button>
+              {employeeLoginProfile ? (
+                <span className="ca-employee-login-state">Login: {employeeLoginProfile.user_id} · {employeeLoginProfile.must_change_password ? "Password change required" : "Active"}</span>
+              ) : (
+                <button type="button" className="ca-button secondary" onClick={() => {setCredentialEmployee(selectedEmployee);setCredentialForm({userId:selectedEmployee.employee_code||"",password:""});setCredentialResult(null);setSelectedEmployee(null);}}>
+                  <LockKeyhole size={15}/>Create login credentials
+                </button>
+              )}
               <button type="button" className="ca-button primary" onClick={() => {const employee=selectedEmployee;setSelectedEmployee(null);setEmployeeEditingId(employee.id);setForm({full_name:employee.full_name||"",company_id:employee.company_id||"",branch_id:employee.branch_id||"",department_id:employee.department_id||"",country_iso2:employee.country_iso2||"",employee_type_code:employee.employee_type_code||"",work_shift_code:employee.work_shift_code||"",education_level_code:employee.education_level_code||"",marital_status_code:employee.marital_status_code||"",email:employee.email||"",phone:employee.phone||"",job_title:employee.job_title||"",joining_date:employee.joining_date||"",compensation_amount:employee.compensation_amount??"",compensation_currency:employee.compensation_currency||"",compensation_frequency:employee.compensation_frequency||"annual",status:employee.status||"active"});setModalOpen(true);}}><Pencil size={15}/>Edit employee</button>
             </div>
+          </section>
+        </div>
+      )}
+      {credentialEmployee && (
+        <div className="ca-modal-backdrop" onMouseDown={() => {if(!credentialSaving){setCredentialEmployee(null);setCredentialResult(null);}}}>
+          <section className="ca-modal ca-credential-modal" role="dialog" aria-modal="true" aria-labelledby="ca-credential-title" onMouseDown={event => event.stopPropagation()}>
+            <div className="ca-modal-heading"><div><span className="ca-eyebrow">EMPLOYEE ACCOUNT</span><h2 id="ca-credential-title">{credentialResult ? "Login credentials created" : "Create login credentials"}</h2><p>{credentialEmployee.full_name} · {credentialEmployee.employee_code}</p></div><button type="button" onClick={() => {setCredentialEmployee(null);setCredentialResult(null);}} aria-label="Close dialog"><X size={19}/></button></div>
+            {credentialResult ? (
+              <div className="ca-credential-success"><b>Employee login is ready.</b><p>Share these credentials securely. The employee will be required to replace the temporary password at first sign-in.</p><div><small>USER ID</small><strong>{credentialResult.userId}</strong></div><div><small>TEMPORARY PASSWORD</small><strong>{credentialForm.password}</strong></div><button type="button" className="ca-button primary" onClick={() => {setCredentialEmployee(null);setCredentialResult(null);setEmployeeRefresh(value=>value+1);}}>Done</button></div>
+            ) : (
+              <form onSubmit={createEmployeeLogin}>
+                <label className="ca-field"><span>Employee User ID</span><input value={credentialForm.userId} onChange={event=>setCredentialForm(current=>({...current,userId:event.target.value.toUpperCase()}))} minLength={3} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" autoComplete="off" required/><small>Use the employee ID or another unique login ID.</small></label>
+                <label className="ca-field"><span>Temporary password</span><input type="password" value={credentialForm.password} onChange={event=>setCredentialForm(current=>({...current,password:event.target.value}))} minLength={14} maxLength={128} autoComplete="new-password" required/><small>Minimum 14 characters. Employee must change it on first login.</small></label>
+                <div className="ca-modal-actions"><button type="button" className="ca-button secondary" disabled={credentialSaving} onClick={()=>setCredentialEmployee(null)}>Cancel</button><button type="submit" className="ca-button primary" disabled={credentialSaving}><LockKeyhole size={15}/>{credentialSaving?"Creating account…":"Create credentials"}</button></div>
+              </form>
+            )}
           </section>
         </div>
       )}
