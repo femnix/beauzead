@@ -229,6 +229,136 @@ Deno.serve(async (request: Request) => {
       }
     }
 
+    if (action === "create-employee-credentials") {
+      const authorization = request.headers.get("authorization") || "";
+      const accessToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!accessToken) return json({ error: "Administrator sign-in is required." }, 401);
+      const { data: authResult, error: authError } = await admin.auth.getUser(accessToken);
+      if (authError || !authResult?.user) return json({ error: "Administrator session is invalid." }, 401);
+
+      const { data: actor, error: actorError } = await admin
+        .from("user_profiles")
+        .select("id,role_code,company_id,branch_id,is_active")
+        .eq("id", authResult.user.id)
+        .maybeSingle();
+      if (actorError) throw actorError;
+      if (!actor || !actor.is_active || !["super_admin", "company_admin", "hr_manager"].includes(actor.role_code)) {
+        return json({ error: "You are not authorised to create employee accounts." }, 403);
+      }
+
+      const employeeId = typeof body.employeeId === "string" ? body.employeeId : "";
+      const userId = normaliseUserId(body.userId);
+      const password = typeof body.password === "string" ? body.password : "";
+      if (!employeeId || !validUserId(userId) || password.length < 14 || password.length > 128) {
+        return json({ error: "Enter a valid employee, User ID and temporary password of at least 14 characters." }, 400);
+      }
+
+      const { data: employee, error: employeeError } = await admin
+        .from("employees")
+        .select("id,full_name,company_id,branch_id,department_id,status")
+        .eq("id", employeeId)
+        .maybeSingle();
+      if (employeeError) throw employeeError;
+      if (!employee || employee.status !== "active") return json({ error: "The employee record is unavailable or inactive." }, 404);
+      if (actor.role_code !== "super_admin" && (
+        !actor.company_id ||
+        actor.company_id !== employee.company_id ||
+        (actor.branch_id && actor.branch_id !== employee.branch_id)
+      )) {
+        return json({ error: "You cannot create credentials for an employee outside your assigned company or branch." }, 403);
+      }
+
+      const { data: linkedProfile, error: linkedError } = await admin
+        .from("user_profiles")
+        .select("id")
+        .eq("employee_id", employee.id)
+        .maybeSingle();
+      if (linkedError) throw linkedError;
+      if (linkedProfile) return json({ error: "This employee already has a login account." }, 409);
+
+      const authEmail = `${userId.toLowerCase()}@users.beauzead.com`;
+      let createdUserId: string | null = null;
+      try {
+        const { data: created, error: createError } = await admin.auth.admin.createUser({
+          email: authEmail,
+          password,
+          email_confirm: true,
+          user_metadata: { display_name: employee.full_name },
+          app_metadata: { role_code: "employee" },
+        });
+        if (createError) throw createError;
+        createdUserId = created.user.id;
+
+        const { error: profileError } = await admin.from("user_profiles").insert({
+          id: createdUserId,
+          user_id: userId,
+          auth_email: authEmail,
+          full_name: employee.full_name,
+          role_code: "employee",
+          company_id: employee.company_id,
+          branch_id: employee.branch_id,
+          department_id: employee.department_id,
+          employee_id: employee.id,
+          is_active: true,
+          must_change_password: true,
+        });
+        if (profileError) throw profileError;
+
+        await admin.from("audit_events").insert({
+          actor_id: actor.id,
+          action: "employee_login_credentials_created",
+          target_type: "employee",
+          target_id: employee.id,
+          details: { user_id: userId },
+        });
+        return json({ success: true, userId, employeeName: employee.full_name }, 201);
+      } catch (error) {
+        if (createdUserId) {
+          await admin.from("user_profiles").delete().eq("id", createdUserId);
+          await admin.auth.admin.deleteUser(createdUserId);
+        }
+        throw error;
+      }
+    }
+
+    if (action === "change-password") {
+      const authorization = request.headers.get("authorization") || "";
+      const accessToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!accessToken) return json({ error: "A signed-in session is required." }, 401);
+      const { data: authResult, error: authError } = await admin.auth.getUser(accessToken);
+      if (authError || !authResult?.user) return json({ error: "Your session is invalid. Sign in again." }, 401);
+
+      const { data: profile, error: profileError } = await admin
+        .from("user_profiles")
+        .select("id,role_code,must_change_password,is_active")
+        .eq("id", authResult.user.id)
+        .maybeSingle();
+      if (profileError) throw profileError;
+      if (!profile || !profile.is_active || !profile.must_change_password) {
+        return json({ error: "A first-login password change is not pending for this account." }, 403);
+      }
+
+      const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
+      if (newPassword.length < 14 || newPassword.length > 128) {
+        return json({ error: "Your new password must contain at least 14 characters." }, 400);
+      }
+      const { error: passwordError } = await admin.auth.admin.updateUserById(authResult.user.id, { password: newPassword });
+      if (passwordError) throw passwordError;
+      const { error: updateError } = await admin
+        .from("user_profiles")
+        .update({ must_change_password: false, updated_at: new Date().toISOString() })
+        .eq("id", profile.id);
+      if (updateError) throw updateError;
+      await admin.from("audit_events").insert({
+        actor_id: profile.id,
+        action: "first_login_password_changed",
+        target_type: "user_profile",
+        target_id: profile.id,
+        details: { role_code: profile.role_code },
+      });
+      return json({ success: true, roleCode: profile.role_code });
+    }
+
     if (action === "login") {
       const userId = normaliseUserId(body.userId);
       const password = typeof body.password === "string" ? body.password : "";
@@ -248,15 +378,28 @@ Deno.serve(async (request: Request) => {
         return json({ error: "Invalid User ID or password." }, 401);
       }
 
+      const requestedRole = typeof body.roleCode === "string" ? body.roleCode : "";
+      if (!["employee", "administrator"].includes(requestedRole)) {
+        return json({ error: "Select a valid portal role." }, 400);
+      }
+
       const { data: profile, error: profileError } = await admin
         .from("user_profiles")
-        .select("id, auth_email, role_code, is_active")
+        .select("id, auth_email, role_code, is_active, must_change_password")
         .eq("user_id_normalized", userId)
         .maybeSingle();
 
       if (profileError) throw profileError;
       if (!profile || !profile.is_active) {
         return json({ error: "Invalid User ID or password." }, 401);
+      }
+
+      const adminRoles = ["super_admin", "company_admin", "hr_manager", "recruiter", "finance_manager"];
+      const roleMatches = requestedRole === "employee"
+        ? profile.role_code === "employee"
+        : adminRoles.includes(profile.role_code);
+      if (!roleMatches) {
+        return json({ error: "These credentials do not match the selected portal role." }, 403);
       }
 
       const authClient = getPublicAuthClient();
@@ -287,7 +430,11 @@ Deno.serve(async (request: Request) => {
           expires_in: signedIn.session.expires_in,
           token_type: signedIn.session.token_type,
         },
-        profile: { id: profile.id, role_code: profile.role_code },
+        profile: {
+          id: profile.id,
+          role_code: profile.role_code,
+          must_change_password: Boolean(profile.must_change_password),
+        },
       });
     }
 
