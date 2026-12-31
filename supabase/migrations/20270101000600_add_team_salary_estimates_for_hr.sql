@@ -1,0 +1,22 @@
+create or replace function public.get_my_team_salary_estimates()
+returns table(employee_id uuid,employee_code text,employee_name text,designation text,salary_basis text,salary_amount numeric,salary_currency text,period_start date,period_end date,worked_hours numeric,calculated_gross numeric,calculation_note text)
+language plpgsql security definer set search_path=public,private as $$
+declare v_actor public.user_profiles; v_today date:=(clock_timestamp() at time zone 'UTC')::date;
+begin
+ select * into v_actor from public.user_profiles p where p.id=auth.uid() and p.is_active=true and p.role_code in ('super_admin','company_admin','hr_manager');
+ if v_actor.id is null then raise exception 'HR authorisation is required.'; end if;
+ return query with eligible as (
+  select e.*,case when e.compensation_frequency='weekly' then date_trunc('week',v_today::timestamp)::date else date_trunc('month',v_today::timestamp)::date end as p_start,
+   v_today as p_end,case when e.compensation_frequency='weekly' then 7 when e.compensation_frequency='monthly' then extract(day from(date_trunc('month',v_today::timestamp)+interval '1 month - 1 day'))::integer else 1 end as p_days
+  from public.employees e where e.status='active' and (v_actor.role_code='super_admin' or (v_actor.company_id=e.company_id and (v_actor.branch_id is null or v_actor.branch_id=e.branch_id)))
+ ), calculated as (
+  select x.*,coalesce((select sum(a.worked_seconds)::numeric/3600 from public.attendance_records a where a.employee_id=x.id and a.attendance_date between x.p_start and x.p_end and a.clock_out_at is not null),0) as hours_done,
+   greatest(0,x.p_end-greatest(x.p_start,x.joining_date)+1) as eligible_days from eligible x
+ )
+ select c.id,c.employee_code,c.full_name,c.job_title,c.compensation_frequency,c.compensation_amount,c.compensation_currency,c.p_start,c.p_end,round(c.hours_done,2),
+  case when c.compensation_frequency='hourly' then round(c.hours_done*c.compensation_amount,2) else round(c.compensation_amount*c.eligible_days/c.p_days,2) end,
+  case when c.compensation_frequency='hourly' then 'Completed attendance hours this month multiplied by the configured hourly rate. Open sessions are excluded.' else 'Fixed-pay estimate prorated by eligible calendar days in the current pay period. Approved leave, overtime, deductions, tax and statutory adjustments are not included.' end
+ from calculated c order by c.full_name;
+end; $$;
+revoke all on function public.get_my_team_salary_estimates() from public,anon;
+grant execute on function public.get_my_team_salary_estimates() to authenticated;
