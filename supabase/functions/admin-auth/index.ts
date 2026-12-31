@@ -395,11 +395,20 @@ Deno.serve(async (request: Request) => {
       }
 
       const adminRoles = ["super_admin", "company_admin", "hr_manager", "recruiter", "finance_manager"];
+      const authClient = getPublicAuthClient();
+      const { data: signedIn, error: signInError } = await authClient.auth.signInWithPassword({
+        email: profile.auth_email,
+        password,
+      });
+      if (signInError || !signedIn.session) {
+        return json({ error: "Invalid User ID or password." }, 401);
+      }
+
       const roleMatches = requestedRole === "employee"
         ? profile.role_code === "employee"
         : adminRoles.includes(profile.role_code);
       if (!roleMatches) {
-        return json({ error: "These credentials do not match the selected portal role." }, 403);
+        return json({ error: "Invalid User ID or password for the selected portal." }, 401);
       }
       if (requestedRole === "employee") {
         if (!profile.employee_id) return json({ error: "This employee login is not linked to an employee record." }, 403);
@@ -412,15 +421,6 @@ Deno.serve(async (request: Request) => {
         if (!employee || employee.status !== "active") {
           return json({ error: "This employee account is inactive. Contact Human Resources." }, 403);
         }
-      }
-
-      const authClient = getPublicAuthClient();
-      const { data: signedIn, error: signInError } = await authClient.auth.signInWithPassword({
-        email: profile.auth_email,
-        password,
-      });
-      if (signInError || !signedIn.session) {
-        return json({ error: "Invalid User ID or password." }, 401);
       }
 
       await admin.rpc("reset_login_limit", { p_key_hash: userHash });
