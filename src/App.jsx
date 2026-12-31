@@ -3,11 +3,13 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, usePa
 import { AnimatePresence, motion } from "framer-motion";
 import AdminDashboard from "./AdminDashboard.jsx";
 import EmployeeOnboarding from "./EmployeeOnboarding.jsx";
+import EmployeeRoute from "./EmployeeRoute.jsx";
+import EmployeeDashboard from "./EmployeeDashboard.jsx";
 import AdminRoute from "./AdminRoute.jsx";
 import AdminSetup from "./AdminSetup.jsx";
 import { supabase } from "./supabase";
 import {
-  ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, Building2,
+  ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, Building2, UserRound,
   Check, ChevronDown, Code2, Eye, EyeOff, Globe2, LockKeyhole, Mail, MapPin, Menu, Network,
   Newspaper, Package, Send, ShieldCheck, Sparkles, FileText, X
 } from "lucide-react";
@@ -786,68 +788,100 @@ function SignIn({ portalRole = "employee" }) {
   const [showPassword, setShowPassword] = useState(false);
   const [feedback, setFeedback] = useState(location.state?.message || "");
   const [submitting, setSubmitting] = useState(false);
+  const [roleChoice, setRoleChoice] = useState(portalRole === "employer" ? "administrator" : "employee");
+  const [forcePasswordChange, setForcePasswordChange] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [form, setForm] = useState({ userId: "", password: "" });
+
+  useEffect(() => {
+    let current = true;
+    const checkFirstLogin = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      const { data: profile } = await supabase
+        .from("user_profiles")
+        .select("role_code,must_change_password,is_active")
+        .eq("id", session.user.id)
+        .maybeSingle();
+      if (current && profile?.is_active && profile.must_change_password) {
+        setRoleChoice(profile.role_code === "employee" ? "employee" : "administrator");
+        setForcePasswordChange(true);
+        setFeedback("For your security, create a new password before continuing.");
+      }
+    };
+    checkFirstLogin();
+    return () => { current = false; };
+  }, []);
 
   const update = (event) => {
     setForm(current => ({ ...current, [event.target.name]: event.target.value }));
     setFeedback("");
   };
 
-  const submit = async (event) => {
+  const goToPortal = roleCode => {
+    if (roleCode === "employee") navigate("/employee/dashboard", { replace: true });
+    else navigate("/admin/dashboard", { replace: true });
+  };
+
+  const submit = async event => {
     event.preventDefault();
     setSubmitting(true);
     setFeedback("");
     try {
       const { data, error } = await supabase.functions.invoke("admin-auth", {
-        body: { action: "login", userId: form.userId, password: form.password },
+        body: { action: "login", userId: form.userId, password: form.password, roleCode: roleChoice },
       });
       if (error) {
         let message = error.message || "Sign in failed.";
-        try {
-          const payload = await error.context?.json?.();
-          if (payload?.error) message = payload.error;
-        } catch {}
+        try { const payload = await error.context?.json?.(); if (payload?.error) message = payload.error; } catch {}
         throw new Error(message);
       }
-      if (!data?.success || !data?.session) throw new Error(data?.error || "Invalid User ID or password.");
-
+      if (!data?.success || !data?.session || !data?.profile?.id) throw new Error(data?.error || "Invalid User ID or password.");
       const { error: sessionError } = await supabase.auth.setSession({
         access_token: data.session.access_token,
         refresh_token: data.session.refresh_token,
       });
       if (sessionError) throw sessionError;
 
-      const { data: profile, error: profileError } = await supabase
-        .from("user_profiles")
-        .select("id,user_id,full_name,role_code,is_active")
-        .eq("id", data.profile.id)
-        .maybeSingle();
-
-      if (profileError || !profile || !profile.is_active) {
-        await supabase.auth.signOut();
-        throw new Error("This account is inactive or has no valid profile. Contact your administrator.");
-      }
-
-      const adminRoles = ["super_admin", "company_admin", "hr_manager", "recruiter", "finance_manager"];
-
-      // Route administrators to the admin workspace regardless of which public sign-in link they used.
-      if (adminRoles.includes(profile.role_code)) {
-        navigate("/admin/dashboard", { replace: true });
+      if (data.profile.must_change_password) {
+        setForcePasswordChange(true);
+        setFeedback("Your administrator-issued password is temporary. Set a new password to continue.");
         return;
       }
-
-      if (portalRole === "employer") {
-        await supabase.auth.signOut();
-        throw new Error("This account does not have administrator access.");
-      }
-
-      if (profile.role_code !== "employee") {
-        await supabase.auth.signOut();
-        throw new Error("This account does not have permission to access the employee portal.");
-      }
-      setFeedback("You are signed in successfully. The employee workspace is not available yet.");
+      goToPortal(data.profile.role_code);
     } catch (error) {
       setFeedback(error.message || "Unable to sign in. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const changePassword = async event => {
+    event.preventDefault();
+    setFeedback("");
+    if (newPassword.length < 14) {
+      setFeedback("Your new password must contain at least 14 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setFeedback("The passwords do not match.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-auth", {
+        body: { action: "change-password", newPassword },
+      });
+      if (error) {
+        let message = error.message || "Could not update your password.";
+        try { const payload = await error.context?.json?.(); if (payload?.error) message = payload.error; } catch {}
+        throw new Error(message);
+      }
+      if (!data?.success) throw new Error(data?.error || "Could not update your password.");
+      goToPortal(data.roleCode);
+    } catch (error) {
+      setFeedback(error.message || "Could not update your password.");
     } finally {
       setSubmitting(false);
     }
@@ -862,59 +896,49 @@ function SignIn({ portalRole = "employee" }) {
           <img className="portal-wordmark" src="/beauzead-wordmark.png" alt="BEAUZEAD" />
           <div className="portal-aside-copy">
             <Eyebrow>SECURE CORPORATE ACCESS</Eyebrow>
-            <h1>Welcome<br /><em>back.</em></h1>
-            <p>One place to access the work, tools and information that keep our business group moving.</p>
+            <h1>{forcePasswordChange ? <>One more<br /><em>step.</em></> : <>Welcome<br /><em>back.</em></>}</h1>
+            <p>{forcePasswordChange ? "Protect your account by replacing the temporary password issued by your administrator." : "One place to access the work, tools and information that keep our business group moving."}</p>
           </div>
-          <div className="portal-assurance">
-            <ShieldCheck size={17} />
-            <span>Secure access to the BEAUZEAD portal</span>
-          </div>
+          <div className="portal-assurance"><ShieldCheck size={17} /><span>Secure access to the BEAUZEAD portal</span></div>
         </aside>
 
         <div className="portal-form-panel">
           <div className="portal-form-heading">
             <span className="portal-kicker">BEAUZEAD LTD · PORTAL</span>
-            <h2>Sign in to your account</h2>
-            <p>Enter your User ID and password to continue.</p>
+            <h2>{forcePasswordChange ? "Set your new password" : "Sign in to your account"}</h2>
+            <p>{forcePasswordChange ? "This step is required before you can access your employee workspace." : "Choose your portal role, then enter your assigned credentials."}</p>
           </div>
 
-          <form className="portal-form" data-portal-role={portalRole} onSubmit={submit}>
-            <label className="portal-field">
-              <span>User ID</span>
-              <input type="text" name="userId" value={form.userId} onChange={update} autoComplete="username" placeholder="Enter your User ID" required />
-            </label>
-
-            <label className="portal-field">
-              <span>Password</span>
-              <span className="portal-password-wrap">
-                <input type={showPassword ? "text" : "password"} name="password" value={form.password} onChange={update} autoComplete="current-password" placeholder="Enter your password" required />
-                <button className="password-visibility" type="button" onClick={() => setShowPassword(visible => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}>
-                  {showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}
-                </button>
-              </span>
-            </label>
-
-            <div className="portal-form-options">
-              <span className="portal-helper-copy">Use the credentials assigned by BEAUZEAD.</span>
-              <Link to={contactUrl} className="portal-text-link">Forgot password?</Link>
-            </div>
-
-            <button className="portal-submit" type="submit" disabled={submitting}>
-              {submitting ? "Verifying…" : "Sign In"} <ArrowUpRight size={15}/>
-            </button>
-            {feedback && <p className="portal-feedback" role="status">{feedback}</p>}
-          </form>
-
-          <div className="portal-signup">
-            <span>Need an account?</span>
-            <Link to={contactUrl} className="portal-text-link">Contact BEAUZEAD</Link>
-          </div>
-
-          {portalRole === "employer" && (
-            <div className="portal-contact-note">
-              <LockKeyhole size={15}/>
-              <p>First administrator? <Link to="/admin/setup">Set up the initial admin account</Link>.</p>
-            </div>
+          {forcePasswordChange ? (
+            <form className="portal-form" onSubmit={changePassword}>
+              <label className="portal-field"><span>New password</span><input type="password" value={newPassword} onChange={event => {setNewPassword(event.target.value);setFeedback("");}} autoComplete="new-password" minLength={14} maxLength={128} required placeholder="At least 14 characters"/></label>
+              <label className="portal-field"><span>Confirm new password</span><input type="password" value={confirmPassword} onChange={event => {setConfirmPassword(event.target.value);setFeedback("");}} autoComplete="new-password" minLength={14} maxLength={128} required placeholder="Enter the new password again"/></label>
+              <p className="portal-helper-copy">Use at least 14 characters. Your temporary password will stop working after this change.</p>
+              <button className="portal-submit" type="submit" disabled={submitting}>{submitting ? "Updating password…" : "Save new password"} <ArrowUpRight size={15}/></button>
+              {feedback && <p className="portal-feedback" role="status">{feedback}</p>}
+            </form>
+          ) : (
+            <>
+              <div className="portal-role-selector" role="group" aria-label="Select portal role">
+                <button type="button" className={roleChoice === "employee" ? "active" : ""} onClick={() => {setRoleChoice("employee");setFeedback("");}}><UserRound size={16}/><span>Employee</span><small>Employee workspace</small></button>
+                <button type="button" className={roleChoice === "administrator" ? "active" : ""} onClick={() => {setRoleChoice("administrator");setFeedback("");}}><ShieldCheck size={16}/><span>Administrator</span><small>Management workspace</small></button>
+              </div>
+              <form className="portal-form" onSubmit={submit}>
+                <label className="portal-field"><span>User ID</span><input type="text" name="userId" value={form.userId} onChange={update} autoComplete="username" placeholder="Enter your User ID" required /></label>
+                <label className="portal-field">
+                  <span>Password</span>
+                  <span className="portal-password-wrap">
+                    <input type={showPassword ? "text" : "password"} name="password" value={form.password} onChange={update} autoComplete="current-password" placeholder="Enter your password" required />
+                    <button className="password-visibility" type="button" onClick={() => setShowPassword(visible => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button>
+                  </span>
+                </label>
+                <div className="portal-form-options"><span className="portal-helper-copy">Use the credentials assigned by BEAUZEAD.</span><Link to={contactUrl} className="portal-text-link">Forgot password?</Link></div>
+                <button className="portal-submit" type="submit" disabled={submitting}>{submitting ? "Verifying…" : "Sign In"} <ArrowUpRight size={15}/></button>
+                {feedback && <p className="portal-feedback" role="status">{feedback}</p>}
+              </form>
+              <div className="portal-signup"><span>Need an account?</span><Link to={contactUrl} className="portal-text-link">Contact BEAUZEAD</Link></div>
+              {roleChoice === "administrator" && <div className="portal-contact-note"><LockKeyhole size={15}/><p>First administrator? <Link to="/admin/setup">Set up the initial admin account</Link>.</p></div>}
+            </>
           )}
         </div>
       </div>
@@ -941,6 +965,9 @@ function AnimatedRoutes() {
   // and full-width layout are not affected by a transformed containing block.
   if (location.pathname === "/admin/dashboard") {
     return <AdminRoute>{profile => <AdminDashboard profile={profile}/>}</AdminRoute>;
+  }
+  if (location.pathname === "/employee/dashboard") {
+    return <EmployeeRoute>{profile => <EmployeeDashboard profile={profile}/>}</EmployeeRoute>;
   }
 
   return <AnimatePresence mode="wait"><motion.main key={location.pathname} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-7}} transition={{duration:.24}}><Routes location={location}>
