@@ -1252,3 +1252,50 @@
   .ca-branch-detail-grid { grid-template-columns:minmax(0,1fr); }
   .ca-branch-detail-grid .ca-branch-detail-wide { grid-column:1; }
 }
+
+
+/* Employee management: profile view and editable HR record fields. */
+.ca-employee-modal { width:min(100%,820px); }
+.ca-row-actions { display:flex; align-items:center; gap:6px; }
+.ca-employee-detail-modal { width:min(100%,760px); }
+.ca-employee-detail-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:11px;
+  margin:8px 0 20px;
+}
+.ca-employee-detail-grid>div {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:7px;
+  padding:13px;
+  background:#fbfaf8;
+  border:1px solid #eeeae2;
+}
+.ca-employee-detail-grid small {
+  color:#928b7d;
+  font-size:8px;
+  font-weight:700;
+  letter-spacing:1.1px;
+}
+.ca-employee-detail-grid b {
+  overflow-wrap:anywhere;
+  color:#38352e;
+  font-size:10px;
+  font-weight:600;
+  line-height:1.6;
+}
+.ca-employee-detail-grid .ca-employee-detail-id {
+  background:#f7f2e8;
+  border-color:#ede3d0;
+}
+.ca-employee-detail-grid .ca-employee-detail-id b {
+  color:#806333;
+  letter-spacing:.4px;
+}
+@media(max-width:560px) {
+  .ca-employee-detail-grid { grid-template-columns:minmax(0,1fr); }
+  .ca-row-actions { flex-wrap:wrap; }
+}
