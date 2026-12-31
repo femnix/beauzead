@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, CircleUserRound, Clock3, LogOut, Menu, ShieldCheck, X, ArrowRight, CalendarPlus, Wallet, RefreshCw, CheckCircle2, AlertCircle } from "lucide-react";
 import { supabase } from "./supabase";
 import "./EmployeeDashboard.css";
@@ -34,18 +34,21 @@ export default function EmployeeDashboard({ profile }) {
   const [leaveSaving, setLeaveSaving] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true); setError("");
-    const [employeeResult, attendanceResult, openAttendanceResult, typesResult, leaveResult, salaryResult] = await Promise.all([
-      supabase.from("employees").select("id,employee_code,full_name,email,phone,job_title,joining_date,compensation_amount,compensation_currency,compensation_frequency,status,company_id,branch_id,department_id,company:companies(name),branch:branches(name)").eq("id",profile.employee_id).maybeSingle(),
-      supabase.from("attendance_records").select("id,attendance_date,clock_in_at,clock_out_at,worked_seconds").eq("employee_id",profile.employee_id).order("attendance_date",{ascending:false}).limit(45),
-      supabase.from("attendance_records").select("id,attendance_date,clock_in_at,clock_out_at,worked_seconds").eq("employee_id",profile.employee_id).is("clock_out_at",null).order("clock_in_at",{ascending:false}).limit(1),
-      supabase.from("leave_types").select("code,name,description").eq("is_active",true).order("sort_order").order("name"),
-      supabase.from("leave_requests").select("id,leave_type_code,start_date,end_date,reason,status,reviewer_note,created_at,leave_type:leave_types(name)").eq("employee_id",profile.employee_id).order("created_at",{ascending:false}).limit(50),
-      supabase.rpc("get_my_salary_estimate"),
-    ]);
-    if (employeeResult.error || !employeeResult.data) {
-      setError(errorText(employeeResult.error,"Your employee record could not be found."));
-    } else {
+    setLoading(true);
+    setError("");
+    try {
+      const [employeeResult, attendanceResult, openAttendanceResult, typesResult, leaveResult, salaryResult] = await Promise.all([
+        supabase.from("employees").select("id,employee_code,full_name,email,phone,job_title,joining_date,compensation_amount,compensation_currency,compensation_frequency,status,company_id,branch_id,department_id,company:companies(name),branch:branches(name)").eq("id",profile.employee_id).maybeSingle(),
+        supabase.from("attendance_records").select("id,attendance_date,clock_in_at,clock_out_at,worked_seconds").eq("employee_id",profile.employee_id).order("attendance_date",{ascending:false}).limit(45),
+        supabase.from("attendance_records").select("id,attendance_date,clock_in_at,clock_out_at,worked_seconds").eq("employee_id",profile.employee_id).is("clock_out_at",null).order("clock_in_at",{ascending:false}).limit(1),
+        supabase.from("leave_types").select("code,name,description").eq("is_active",true).order("sort_order").order("name"),
+        supabase.from("leave_requests").select("id,leave_type_code,start_date,end_date,reason,status,reviewer_note,created_at,leave_type:leave_types(name)").eq("employee_id",profile.employee_id).order("created_at",{ascending:false}).limit(50),
+        supabase.rpc("get_my_salary_estimate"),
+      ]);
+      if (employeeResult.error || !employeeResult.data) {
+        setError(errorText(employeeResult.error,"Your employee record could not be found."));
+        return;
+      }
       setEmployee(employeeResult.data);
       if (attendanceResult.error) setError(errorText(attendanceResult.error,"Attendance history could not be loaded."));
       else setAttendance(attendanceResult.data || []);
@@ -57,9 +60,12 @@ export default function EmployeeDashboard({ profile }) {
       else setLeaveRequests(leaveResult.data || []);
       if (salaryResult.error) setError(errorText(salaryResult.error,"Salary calculation could not be loaded."));
       else setSalary(Array.isArray(salaryResult.data) ? salaryResult.data[0] || null : salaryResult.data || null);
+    } catch (e) {
+      setError(errorText(e,"Could not load employee workspace."));
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
-  },[profile.employee_id]);
+
 
   useEffect(()=>{let active=true;load().catch(e=>{if(active){setError(e?.message||"Could not load employee workspace.");setLoading(false);}});return()=>{active=false;};},[load]);
 
