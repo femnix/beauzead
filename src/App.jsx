@@ -16,13 +16,39 @@ const businesses = [
   {
     id: "metric-flux",
     name: "Metric Flux Solutions",
-    category: "Technology",
+    category: "Technology & Digital Transformation",
     status: "Subsidiary",
-    description: "Digital products and technology solutions built to help businesses move forward.",
-    detail: "Metric Flux Solutions is the group's technology business, focused on software engineering and digital transformation.",
-    services: ["Web application development", "Mobile application development", "E-commerce solutions", "AI-powered products", "UI/UX and digital experiences"],
+    description: "A software development and digital solutions company delivering web and mobile applications, ecommerce platforms, AI services, IT solutions and digital growth services.",
+    detail: "Metric Flux Solutions is the group's technology and digital transformation business. Founded in Kerala, India, the company builds software, web and mobile applications, ecommerce platforms and AI-enabled solutions, while supporting businesses with design, IT and digital marketing capabilities.",
+    services: ["Website and web application development", "Android and iOS app development", "Custom software and ecommerce platforms", "AI solutions and technology integration", "Graphic design, branding and UI/UX", "Digital marketing, SEO and IT solutions"],
+    profile: {
+      overview: "Metric Flux Solutions helps businesses plan, build and grow their digital presence through software engineering, digital products and technology services. Its offering spans the full journey from design and development to online visibility and ongoing technology support.",
+      founded: "12 May 2023",
+      foundedLocation: "Mattannur, Kannur, Kerala, India",
+      expansion: "July 2025 — expanded global operations with a branch in Northamptonshire, United Kingdom.",
+      mission: "To build impactful digital solutions that help businesses of every size scale efficiently and compete in global markets.",
+      indiaOffice: "46/A1, PKP Building, Mattannur, Kannur, Kerala, India",
+      ukOffice: "86, Stanwellway, Northamptonshire, United Kingdom",
+      email: "info@metricfluxsolutions.com",
+      phone: "+44 7599577719",
+      serviceLines: [
+        ["Website Development", "Custom, responsive websites tailored to each brand's identity and business goals."],
+        ["Android & iOS App Development", "Native and cross-platform mobile applications designed around usability and performance."],
+        ["Graphic Designing", "Creative visual design, branding, UI/UX and marketing materials."],
+        ["Digital Marketing", "SEO, SEM and social media strategies to improve visibility, engagement and growth."],
+        ["Customised Ecommerce", "Scalable ecommerce solutions for retail and online businesses."],
+        ["Web Application Development", "Secure, scalable web applications designed around business requirements and workflows."]
+      ],
+      capabilities: ["Custom software development", "Web and mobile platforms", "Ecommerce development", "AI services and integration", "UI/UX and brand design", "SEO and digital marketing", "Managed IT and network solutions", "Cybersecurity", "Cloud infrastructure", "Data backup and recovery"],
+      milestones: [
+        ["May 2023", "Founded in Mattannur, Kannur, Kerala, India."],
+        ["2023–2025", "Expanded capabilities across web, mobile, AI, ecommerce and digital marketing."],
+        ["July 2025", "Expanded global operations with a branch in Northamptonshire, United Kingdom."]
+      ],
+      website: "https://www.metricfluxsolutions.com/"
+    },
     icon: Code2,
-    url: null,
+    url: "https://www.metricfluxsolutions.com/",
     number: "01",
   },
   {
@@ -277,7 +303,20 @@ function BusinessDetail() {
   const business = businesses.find((b) => b.id === slug);
   if (!business) return <NotFound />;
   const Icon = business.icon;
-  return <><section className="detail-section section-pad"><div className="detail-icon"><Icon size={34} /></div><div><Eyebrow>FOCUS AREAS</Eyebrow><h2>Areas of <em>focus.</em></h2><ul className="detail-list">{business.services.map(s => <li key={s}><Check size={15}/>{s}</li>)}</ul>{business.url && <a className="button button-dark" href={business.url} target="_blank" rel="noreferrer">Visit website <ArrowUpRight size={15}/></a>}{!business.url && (business.status === "Planned venture" ? <span className="coming-soon">PLANNED VENTURE · NOT YET OPERATING</span> : <span className="detail-note">Official website details will be added here.</span>)}</div></section></>;
+  return <><section className="detail-section section-pad"><div className="detail-icon"><Icon size={34} /></div><div><Eyebrow>FOCUS AREAS</Eyebrow><h2>Areas of <em>focus.</em></h2><ul className="detail-list">{business.services.map(s => <li key={s}><Check size={15}/>{s}</li>)}</ul>{business.url && <a className="button button-dark" href={business.url} target="_blank" rel="noopener noreferrer">Visit official website <ArrowUpRight size={15}/></a>}{business.profile && <div className="company-profile">
+      <div className="company-profile-intro"><Eyebrow>ABOUT THE BUSINESS</Eyebrow><p>{business.profile.overview}</p></div>
+      <div className="company-facts">
+        <div><small>ESTABLISHED</small><b>{business.profile.founded}</b><span>{business.profile.foundedLocation}</span></div>
+        <div><small>GLOBAL PRESENCE</small><b>India & United Kingdom</b><span>{business.profile.expansion}</span></div>
+        <div><small>CONTACT</small><b><a href={`mailto:${business.profile.email}`}>{business.profile.email}</a></b><span><a href={`tel:${business.profile.phone.replace(/[^+\\d]/g, "")}`}>{business.profile.phone}</a></span></div>
+      </div>
+      <div className="company-profile-block"><h3>Our mission</h3><p>{business.profile.mission}</p></div>
+      <div className="company-profile-block"><h3>Services</h3><div className="company-service-grid">{business.profile.serviceLines.map(([name, description]) => <article key={name}><h4>{name}</h4><p>{description}</p></article>)}</div></div>
+      <div className="company-profile-block"><h3>Additional capabilities</h3><ul className="company-capabilities">{business.profile.capabilities.map(item => <li key={item}><Check size={14}/>{item}</li>)}</ul></div>
+      <div className="company-profile-block"><h3>Our journey</h3><div className="company-milestones">{business.profile.milestones.map(([date, description]) => <article key={date}><b>{date}</b><p>{description}</p></article>)}</div></div>
+      <div className="company-offices"><article><small>INDIA OFFICE</small><p>{business.profile.indiaOffice}</p></article><article><small>UNITED KINGDOM OFFICE</small><p>{business.profile.ukOffice}</p></article></div>
+      <a className="company-site-link" href={business.profile.website} target="_blank" rel="noopener noreferrer">www.metricfluxsolutions.com <ArrowUpRight size={15}/></a>
+    </div>}{!business.url && (business.status === "Planned venture" ? <span className="coming-soon">PLANNED VENTURE · NOT YET OPERATING</span> : <span className="detail-note">Official website details will be added here.</span>)}</div></section></>;
 }
 
 function Vision() {
