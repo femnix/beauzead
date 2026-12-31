@@ -385,7 +385,7 @@ Deno.serve(async (request: Request) => {
 
       const { data: profile, error: profileError } = await admin
         .from("user_profiles")
-        .select("id, auth_email, role_code, is_active, must_change_password")
+        .select("id, auth_email, role_code, is_active, must_change_password, employee_id")
         .eq("user_id_normalized", userId)
         .maybeSingle();
 
@@ -400,6 +400,18 @@ Deno.serve(async (request: Request) => {
         : adminRoles.includes(profile.role_code);
       if (!roleMatches) {
         return json({ error: "These credentials do not match the selected portal role." }, 403);
+      }
+      if (requestedRole === "employee") {
+        if (!profile.employee_id) return json({ error: "This employee login is not linked to an employee record." }, 403);
+        const { data: employee, error: employeeError } = await admin
+          .from("employees")
+          .select("status")
+          .eq("id", profile.employee_id)
+          .maybeSingle();
+        if (employeeError) throw employeeError;
+        if (!employee || employee.status !== "active") {
+          return json({ error: "This employee account is inactive. Contact Human Resources." }, 403);
+        }
       }
 
       const authClient = getPublicAuthClient();
