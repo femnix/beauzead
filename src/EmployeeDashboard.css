@@ -101,3 +101,98 @@
 .employee-top-signout{border-color:#ddd;color:#333}
 @media(max-width:760px){.employee-topbar{gap:10px}.employee-topbar-branch{margin-left:auto}.employee-topbar-datetime{display:none}.employee-topbar-branch b{max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 @media(max-width:480px){.employee-topbar-branch span{font-size:7px}.employee-topbar-branch b{font-size:9px}.employee-notification-button{width:34px;height:34px}.employee-attendance-console-body h2{font-size:20px}.employee-attendance-primary{min-width:0;width:100%;max-width:290px}}
+
+
+/* Corporate employee header: gold command bar, black actions */
+.employee-topbar{
+  height:82px;
+  min-height:82px;
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  gap:24px;
+  padding:0 34px;
+  background:#D4AF37;
+  color:#111;
+  border-bottom:1px solid #b99120;
+}
+.employee-topbar-brand{display:none!important}
+.employee-topbar-branch{
+  margin-left:0!important;
+  min-width:190px;
+  padding-left:2px;
+  gap:5px!important;
+}
+.employee-topbar-branch span{
+  color:#211b0b!important;
+  font-size:9px!important;
+  letter-spacing:1.35px;
+  font-weight:900;
+}
+.employee-topbar-branch b{
+  color:#111!important;
+  font-size:14px!important;
+  font-weight:800;
+  letter-spacing:.1px;
+}
+.employee-topbar-datetime{
+  min-width:190px;
+  text-align:left!important;
+  gap:5px!important;
+  padding-left:24px;
+  border-left:1px solid rgba(0,0,0,.22);
+}
+.employee-topbar-datetime b{
+  color:#111!important;
+  font-size:13px!important;
+  font-weight:750;
+}
+.employee-topbar-datetime span{
+  color:#29220e!important;
+  font-size:10px!important;
+  letter-spacing:.6px;
+}
+.employee-notification-wrap{margin-left:auto;display:flex;align-items:center}
+.employee-notification-button{
+  width:42px!important;height:42px!important;
+  display:grid;place-items:center;
+  border:1px solid #111!important;
+  border-radius:3px;
+  background:#111!important;
+  color:#D4AF37!important;
+  box-shadow:none;
+}
+.employee-notification-button:hover{background:#292929!important;color:#fff!important;border-color:#292929!important}
+.employee-top-signout{
+  margin-left:0!important;
+  min-width:104px;
+  height:42px;
+  justify-content:center;
+  padding:0 15px!important;
+  border:1px solid #111!important;
+  border-radius:3px;
+  background:#111!important;
+  color:#fff!important;
+  font-size:11px!important;
+  font-weight:700;
+  letter-spacing:.2px;
+}
+.employee-top-signout:hover{background:#292929!important;color:#D4AF37!important}
+.employee-menu-button{color:#111!important}
+.employee-notification-popover{top:52px}
+@media(max-width:760px){
+  .employee-topbar{height:72px;min-height:72px;padding:0 14px;gap:10px}
+  .employee-topbar-branch{min-width:0;flex:1}
+  .employee-topbar-branch b{font-size:11px!important;max-width:125px}
+  .employee-topbar-datetime{display:flex!important;min-width:0;padding-left:10px}
+  .employee-topbar-datetime b{font-size:10px!important}
+  .employee-topbar-datetime span{font-size:8px!important}
+  .employee-notification-button{width:36px!important;height:36px!important}
+  .employee-top-signout{min-width:38px;width:38px;padding:0!important;font-size:0!important}
+  .employee-top-signout svg{width:16px;height:16px}
+}
+@media(max-width:420px){
+  .employee-topbar{gap:7px;padding:0 9px}
+  .employee-topbar-datetime{display:none!important}
+  .employee-topbar-branch b{max-width:120px}
+}
