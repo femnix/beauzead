@@ -46,7 +46,7 @@ export default function EmployeeDashboard({ profile }) {
     try {
       const [employeeResult, attendanceResult, openAttendanceResult, typesResult, leaveResult, salaryResult, shiftResult] = await Promise.all([
         supabase.from("employees").select("id,employee_code,full_name,email,phone,job_title,work_shift_code,joining_date,compensation_amount,compensation_currency,compensation_frequency,status,company_id,branch_id,department_id,company:companies(name),branch:branches(name)").eq("id",profile.employee_id).maybeSingle(),
-        supabase.from("attendance_records").select("id,attendance_date,clock_in_at,clock_out_at,worked_seconds,check_in_latitude,check_in_longitude,check_in_location").eq("employee_id",profile.employee_id).order("attendance_date",{ascending:false}).limit(45),
+        supabase.from("attendance_records").select("id,attendance_date,clock_in_at,clock_out_at,worked_seconds,check_in_latitude,check_in_longitude,check_in_location").eq("employee_id",profile.employee_id).order("attendance_date",{ascending:false}),
         supabase.from("attendance_records").select("id,attendance_date,clock_in_at,clock_out_at,worked_seconds").eq("employee_id",profile.employee_id).is("clock_out_at",null).order("clock_in_at",{ascending:false}).limit(1),
         supabase.from("leave_types").select("code,name,description").eq("is_active",true).order("sort_order").order("name"),
         supabase.from("leave_requests").select("id,leave_type_code,start_date,end_date,reason,status,reviewer_note,created_at,leave_type:leave_types(name)").eq("employee_id",profile.employee_id).order("created_at",{ascending:false}).limit(50),
@@ -83,7 +83,7 @@ export default function EmployeeDashboard({ profile }) {
   const openSession = openAttendance;
   const completedToday = useMemo(()=>attendance.some(row=>row.attendance_date===new Date().toISOString().slice(0,10)&&row.clock_out_at),[attendance]);
   const attendanceRows=useMemo(()=>attendance.filter(r=>{if(attendanceShift!=="all"&&attendanceShift!==(employee?.work_shift_code||"general"))return false;if(attendancePeriod==="all")return true;const d=new Date(r.attendance_date+"T12:00:00"),n=new Date(),m=new Date(n.getFullYear(),n.getMonth()-(attendancePeriod==="last"?1:0),1);return d.getFullYear()===m.getFullYear()&&d.getMonth()===m.getMonth();}),[attendance,attendancePeriod,attendanceShift,employee?.work_shift_code]);
-  const attendanceStats=useMemo(()=>{const done=attendanceRows.filter(r=>r.clock_out_at&&r.worked_seconds!=null),secs=done.reduce((a,r)=>a+Number(r.worked_seconds),0);return {average:done.length?durationLabel(secs/done.length):"0h 00m",working:String(attendanceRows.length).padStart(2,"0"),present:String(done.length).padStart(2,"0"),absent:"—"};},[attendanceRows]);
+  const attendanceStats=useMemo(()=>{const done=attendanceRows.filter(r=>r.clock_out_at&&r.worked_seconds!=null),secs=done.reduce((a,r)=>a+Number(r.worked_seconds),0);return {average:done.length?durationLabel(secs/done.length):"0h 00m",working:String(attendanceRows.length).padStart(2,"0"),present:String(attendanceRows.length).padStart(2,"0"),absent:"—"};},[attendanceRows]);
   const signOut = async()=>{await supabase.auth.signOut();window.location.assign("/sign-in");};
 
   const markAttendance = async action => {
