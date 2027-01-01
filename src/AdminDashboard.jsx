@@ -311,12 +311,17 @@ function AdminDashboard({ profile }) {
         supabase.from("countries").select("iso2,name").eq("is_active", true).order("sort_order", { ascending: true }).order("name", { ascending: true }),
       ]);
       if (!current) return;
-      if (companyError || countryError) {
-        setRows(existing => ({ ...existing, companies: [] }));
+      if (countryError) {
         setCompanyCountries([]);
-        setCompaniesLoadError(companyError?.message || countryError?.message || "Could not load companies and countries.");
+        setCompaniesLoadError("Could not load countries: " + countryError.message);
       } else {
         setCompanyCountries(countryData || []);
+        setCompaniesLoadError("");
+      }
+      if (companyError) {
+        setRows(existing => ({ ...existing, companies: [] }));
+        setCompaniesLoadError(currentError => currentError ? currentError + " Company records: " + companyError.message : "Could not load companies: " + companyError.message);
+      } else {
         setRows(existing => ({ ...existing, companies: (companyData || []).map(company => ({ id: company.id, name: company.name, registrationNo: company.registration_no || "—", country: company.country?.name || "—", status: company.status })) }));
       }
       setCompaniesLoading(false);
