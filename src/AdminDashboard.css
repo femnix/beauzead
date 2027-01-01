@@ -1349,3 +1349,4 @@
 }
 
 .ca-employee-detail-modal{width:min(100%,920px);max-height:90vh;overflow-y:auto}
+.ehr-request-history{display:grid;gap:7px}.ehr-request-history>div{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:9px 11px;background:#fff9e8;border:1px solid #eadcae}.ehr-request-history b{font-size:9px;color:#6f571c}.ehr-request-history span{grid-column:1/-1;font-size:9px;color:#5f594b}.ehr-request-history small{font-size:8px;color:#93866a;text-align:right}@media(max-width:600px){.ehr-request-history>div{grid-template-columns:1fr}.ehr-request-history small{text-align:left}}
