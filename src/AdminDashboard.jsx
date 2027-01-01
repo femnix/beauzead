@@ -467,22 +467,19 @@ function AdminDashboard({ profile }) {
       ]);
 
       if (!current) return;
-      if (error || companyError || branchError || departmentError) {
+      if (companyError || branchError || departmentError) {
+        setEmployeeLoadError(companyError?.message || branchError?.message || departmentError?.message || "Could not load company, branch or department options.");
+        setEmployeeCompanies(companies || []);
+        setEmployeeBranches(branches || []);
+        setEmployeeDepartments(departments || []);
+      } else {
+        setEmployeeCompanies(companies || []);
+        setEmployeeBranches(branches || []);
+        setEmployeeDepartments(departments || []);
+      }
+      if (error) {
         setRows(existing => ({ ...existing, employees: [] }));
-        setEmployeeCompanies([]);
-        setEmployeeBranches([]);
-        setEmployeeDepartments([]);
-        setEmployeeCountries([]);
-        setEmployeeTypes([]);
-        setEmployeeShifts([]);
-        setEmployeeEducationLevels([]);
-        setEmployeeMaritalStatuses([]);
-        setEmployeeDesignations([]);
-        setEmployeeCurrencies([]);
-        setEmployeeFrequencies([]);
-        setEmployeeLoadError(error?.message || companyError?.message || branchError?.message || departmentError?.message || "Could not load employee, company, branch or department records.");
-        setEmployeesLoading(false);
-        return;
+        setEmployeeLoadError(error.message || "Could not load employee records.");
       }
 
       setEmployeeCompanies(companies || []);
