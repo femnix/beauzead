@@ -15,7 +15,8 @@ export default function EmployeeRecords({ employee, mode="employee" }) {
   const [tab,setTab]=useState("documents");
   const [documents,setDocuments]=useState([]);
   const [bank,setBank]=useState(null);
-  const [requests,setRequests]=useState([]);\n  const [currencies,setCurrencies]=useState([]);
+  const [requests,setRequests]=useState([]);
+  const [currencies,setCurrencies]=useState([]);
   const [loading,setLoading]=useState(true);
   const [uploading,setUploading]=useState("");
   const [saving,setSaving]=useState(false);
@@ -32,7 +33,8 @@ export default function EmployeeRecords({ employee, mode="employee" }) {
       const [d,b,r,cur]=await Promise.all([
         supabase.from("employee_hr_documents").select("id,document_type,file_name,storage_path,content_type,size_bytes,review_status,review_notes,uploaded_at").eq("employee_id",employee.id).order("uploaded_at",{ascending:false}),
         supabase.from("employee_bank_details").select("id,account_holder_name,bank_name,account_number,routing_code,iban,swift_bic,bank_branch,currency_code,status,review_notes,employee_submitted_at").eq("employee_id",employee.id).maybeSingle(),
-        supabase.from("employee_hr_requests").select("id,request_type,requested_items,message,status,requested_at").eq("employee_id",employee.id).order("requested_at",{ascending:false}),\n        supabase.from("currencies").select("code,name,symbol").eq("is_active",true).order("name")
+        supabase.from("employee_hr_requests").select("id,request_type,requested_items,message,status,requested_at").eq("employee_id",employee.id).order("requested_at",{ascending:false}),
+        supabase.from("currencies").select("code,name,symbol").eq("is_active",true).order("name")
       ]);
       if(d.error) throw d.error;
       if(b.error) throw b.error;
