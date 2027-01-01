@@ -191,6 +191,11 @@ const masterDataCatalogs = {
       {key:"is_active",label:"Active",type:"checkbox",defaultValue:true},
     ],
   },
+  compensation_frequencies: {
+    label: "Salary frequencies", table: "compensation_frequencies", key: "code", orderBy: "sort_order",
+    columns: [["name","Salary frequency"],["code","Code"],["status","Status"]],
+    fields: [{key:"code",label:"Frequency code",type:"text",required:true,maxLength:30},{key:"name",label:"Frequency name",type:"text",required:true,maxLength:60},{key:"sort_order",label:"Sort order",type:"number",defaultValue:100},{key:"is_active",label:"Active",type:"checkbox",defaultValue:true}],
+  },
   designations: {
     label: "Designations", table: "designations", key: "id", orderBy: "category",
     columns: [["name","Designation"],["category","Category"],["status","Status"]],
@@ -281,6 +286,7 @@ function AdminDashboard({ profile }) {
   const [employeeEducationLevels, setEmployeeEducationLevels] = useState([]);
   const [employeeMaritalStatuses, setEmployeeMaritalStatuses] = useState([]);
   const [employeeCurrencies, setEmployeeCurrencies] = useState([]);
+  const [employeeFrequencies, setEmployeeFrequencies] = useState([]);
   const [employeeDesignations, setEmployeeDesignations] = useState([]);
   const requestedMasterDataKey = searchParams.get("master") || "countries";
   const masterDataKey = Object.prototype.hasOwnProperty.call(masterDataCatalogs, requestedMasterDataKey) ? requestedMasterDataKey : "countries";
@@ -429,6 +435,7 @@ function AdminDashboard({ profile }) {
         { data: maritalStatuses, error: maritalError },
         { data: designations, error: designationError },
         { data: currencies, error: currencyError },
+        { data: frequencies, error: frequencyError },
       ] = await Promise.all([
         supabase
           .from("employees")
@@ -456,6 +463,7 @@ function AdminDashboard({ profile }) {
         supabase.from("marital_statuses").select("code,name").eq("is_active", true).order("sort_order", { ascending: true }),
         supabase.from("designations").select("id,category,name").eq("is_active", true).order("category").order("name"),
         supabase.from("currencies").select("code,name,symbol").eq("is_active", true).order("sort_order").order("name"),
+        supabase.from("compensation_frequencies").select("code,name").eq("is_active", true).order("sort_order"),
       ]);
 
       if (!current) return;
@@ -471,6 +479,7 @@ function AdminDashboard({ profile }) {
         setEmployeeMaritalStatuses([]);
         setEmployeeDesignations([]);
         setEmployeeCurrencies([]);
+        setEmployeeFrequencies([]);
         setEmployeeLoadError(error?.message || companyError?.message || branchError?.message || departmentError?.message || "Could not load employee, company, branch or department records.");
         setEmployeesLoading(false);
         return;
@@ -486,7 +495,8 @@ function AdminDashboard({ profile }) {
       setEmployeeMaritalStatuses(maritalStatuses || []);
       setEmployeeDesignations(designationError ? [] : (designations || []));
       setEmployeeCurrencies(currencyError ? [] : (currencies || []));
-      const optionErrors = [countryError, employeeTypeError, shiftError, educationError, maritalError, designationError, currencyError].filter(Boolean);
+      setEmployeeFrequencies(frequencyError ? [] : (frequencies || []));
+      const optionErrors = [countryError, employeeTypeError, shiftError, educationError, maritalError, designationError, currencyError, frequencyError].filter(Boolean);
       if (optionErrors.length) setEmployeeLoadError("Some dropdown options could not load: " + optionErrors.map(item => item.message).join("; "));
       setRows(existing => ({
         ...existing,
@@ -918,7 +928,7 @@ function AdminDashboard({ profile }) {
         : id === "branches"
           ? { company_id: profile?.company_id || "" }
         : id === "employees"
-          ? { company_id: profile?.company_id || "", status: "active", compensation_frequency: "monthly" }
+          ? { company_id: profile?.company_id || "", status: "active", compensation_frequency: "" }
           : id === "jobs"
             ? { company_id: profile?.company_id || "", status: "draft", openings: "1", employment_type: jobEmploymentTypes[0]?.code || "", workplace_type: jobWorkArrangements[0]?.code || "", job_category_code: "" }
             : id === "departments"
@@ -1068,7 +1078,7 @@ function AdminDashboard({ profile }) {
 
       const compensationAmount = form.compensation_amount === "" || form.compensation_amount == null ? null : Number(form.compensation_amount);
       const compensationCurrency = (form.compensation_currency || "").trim().toUpperCase();
-      if (compensationAmount === null || !Number.isFinite(compensationAmount) || compensationAmount < 0 || !employeeCurrencies.some(item => item.code === compensationCurrency) || !["hourly","weekly","monthly"].includes(form.compensation_frequency)) {
+      if (compensationAmount === null || !Number.isFinite(compensationAmount) || compensationAmount < 0 || !employeeCurrencies.some(item => item.code === compensationCurrency) || !employeeFrequencies.some(item => item.code === form.compensation_frequency)) {
         setToast("Enter a valid salary, three-letter currency code and salary frequency.");
         return;
       }
@@ -1759,8 +1769,8 @@ function AdminDashboard({ profile }) {
                     </select></label>
                     <label>Salary amount<input required type="number" min="0" step="0.01" value={form.compensation_amount ?? ""} onChange={event => setForm(current => ({...current,compensation_amount:event.target.value}))} placeholder="Enter salary amount"/></label>
                     <label>Salary currency<select required value={form.compensation_currency || ""} onChange={event => setForm(current => ({...current,compensation_currency:event.target.value}))}><option value="">Select currency</option>{employeeCurrencies.map(currency=><option key={currency.code} value={currency.code}>{currency.code} · {currency.name} ({currency.symbol})</option>)}</select></label>
-                    <label>Salary calculation<select required value={form.compensation_frequency || "monthly"} onChange={event => setForm(current => ({...current,compensation_frequency:event.target.value}))}>
-                      <option value="hourly">Hourly</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+                    <label>Salary calculation<select required value={form.compensation_frequency || ""} onChange={event => setForm(current => ({...current,compensation_frequency:event.target.value}))}>
+                      <option value="">Select salary frequency</option>{employeeFrequencies.map(item=><option key={item.code} value={item.code}>{item.name}</option>)}
                     </select></label>
                     <label>Status<select required value={form.status || "active"} onChange={event => setForm(current => ({...current,status:event.target.value}))}>
                       <option value="active">Active</option>
