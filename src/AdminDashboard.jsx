@@ -49,7 +49,7 @@ const pageConfig = {
   jobs: { title: "Job listings", eyebrow: "TALENT ACQUISITION", description: "Create vacancies and monitor applications across the group.", action: "Create job", columns: [["title","Position"],["jobCategory","Job category"],["department","Department"],["company","Company"],["employmentType","Employment type"],["workArrangement","Work arrangement"],["applicants","Applicants"],["location","Location"],["status","Status"]] },
   applicants: { title: "Applicants", eyebrow: "TALENT ACQUISITION", description: "Review public job applications, applicant details and uploaded CVs.", action: "Export applicants", columns: [["name","Applicant"],["position","Applied for"],["email","Email"],["phone","Contact number"],["applied","Applied"],["status","Status"]] },
   interviews: { title: "Interviews", eyebrow: "TALENT ACQUISITION", description: "Coordinate interview schedules, panels and candidate outcomes.", action: "Schedule interview", columns: [["candidate","Candidate"],["position","Position"],["interviewer","Interviewer"],["date","Date"],["time","Time"],["status","Status"]] },
-  companies: { title: "Companies", eyebrow: "ORGANISATION", description: "Manage the legal entities and operating companies in the group.", action: "Add company", columns: [["name","Company"],["type","Entity type"],["industry","Industry"],["location","Head office"],["employees","Employees"],["status","Status"]] },
+  companies: { title: "Companies", eyebrow: "ORGANISATION", description: "Manage registered companies across the group.", action: "Add company", columns: [["name","Company name"],["registrationNo","Registration No."],["country","Country"],["status","Status"]] },
   departments: { title: "Departments", eyebrow: "ORGANISATION", description: "Organise teams, department heads and company ownership.", action: "Add department", columns: [["name","Department"],["company","Company"],["head","Department head"],["members","Team size"],["status","Status"]] },
   roles: { title: "Roles & permissions", eyebrow: "GOVERNANCE", description: "Review access roles and their organisation-level scope.", action: "Create role", columns: [["name","Role"],["scope","Scope"],["users","Assigned users"],["permissions","Permissions"],["status","Status"]] },
   branches: { title: "Branch management", eyebrow: "ORGANISATION", description: "View existing company branches and register new office locations.", action: "Add branch", columns: [["branchCode","Branch ID"],["name","Branch name"],["city","City"],["state","State"],["country","Country"],["pincode","Pincode"],["status","Status"],["actions","Actions"]] },
@@ -67,7 +67,7 @@ const modalFields = {
   jobs:[["title","Job title"],["department","Department"],["company","Company"],["applicants","Applicants"],["location","Location"],["status","Status"]],
   candidates:[["name","Candidate name"],["position","Position"],["source","Source"],["applied","Applied date"],["stage","Stage"],["status","Status"]],
   interviews:[["candidate","Candidate"],["position","Position"],["interviewer","Interviewer"],["date","Date"],["time","Time"],["status","Status"]],
-  companies:[["name","Company name"],["type","Entity type"],["industry","Industry"],["location","Head office"],["employees","Employees"],["status","Status"]],
+  companies:[["name","Company name"],["registration_no","Registration No."],["country_iso2","Country"]],
   departments:[["name","Department name"],["company","Company"],["head","Department head"],["members","Team size"],["status","Status"]],
   roles:[["name","Role name"],["scope","Access scope"],["users","Assigned users"],["permissions","Permission summary"],["status","Status"]],
   attendance:[["employee","Employee"],["date","Date"],["checkIn","Check-in"],["checkOut","Check-out"],["leave","Leave balance"],["status","Status"]],
@@ -220,6 +220,11 @@ function AdminDashboard({ profile }) {
   const [branchCompanies, setBranchCompanies] = useState([]);
   const [branchCountries, setBranchCountries] = useState([]);
   const [branchRefresh, setBranchRefresh] = useState(0);
+  const [companyCountries, setCompanyCountries] = useState([]);
+  const [companiesLoading, setCompaniesLoading] = useState(false);
+  const [companiesLoadError, setCompaniesLoadError] = useState("");
+  const [companySaving, setCompanySaving] = useState(false);
+  const [companyRefresh, setCompanyRefresh] = useState(0);
   const [branchSaving, setBranchSaving] = useState(false);
   const [selectedBranch, setSelectedBranch] = useState(null);
   const [employeesLoading, setEmployeesLoading] = useState(false);
@@ -295,6 +300,30 @@ function AdminDashboard({ profile }) {
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [sidebarOpen]);
 
+  useEffect(() => {
+    if (active !== "companies") return undefined;
+    let current = true;
+    setCompaniesLoading(true);
+    setCompaniesLoadError("");
+    const loadCompanies = async () => {
+      const [{ data: companyData, error: companyError }, { data: countryData, error: countryError }] = await Promise.all([
+        supabase.from("companies").select("id,name,slug,registration_no,country_iso2,status,country:countries!companies_country_iso2_fkey(name)").order("name", { ascending: true }),
+        supabase.from("countries").select("iso2,name").eq("is_active", true).order("sort_order", { ascending: true }).order("name", { ascending: true }),
+      ]);
+      if (!current) return;
+      if (companyError || countryError) {
+        setRows(existing => ({ ...existing, companies: [] }));
+        setCompanyCountries([]);
+        setCompaniesLoadError(companyError?.message || countryError?.message || "Could not load companies and countries.");
+      } else {
+        setCompanyCountries(countryData || []);
+        setRows(existing => ({ ...existing, companies: (companyData || []).map(company => ({ id: company.id, name: company.name, registrationNo: company.registration_no || "—", country: company.country?.name || "—", status: company.status })) }));
+      }
+      setCompaniesLoading(false);
+    };
+    loadCompanies();
+    return () => { current = false; };
+  }, [active, companyRefresh]);
   useEffect(() => {
     if (active !== "branches") return undefined;
     let current = true;
@@ -826,8 +855,10 @@ function AdminDashboard({ profile }) {
     }
     if (id === "employees") setEmployeeEditingId(null);
     setForm(
-      id === "branches"
-        ? { company_id: profile?.company_id || "" }
+      id === "companies"
+        ? {}
+        : id === "branches"
+          ? { company_id: profile?.company_id || "" }
         : id === "employees"
           ? { company_id: profile?.company_id || "", status: "active", compensation_frequency: "monthly" }
           : id === "jobs"
@@ -913,6 +944,22 @@ function AdminDashboard({ profile }) {
       return;
     }
 
+    if (active === "companies") {
+      const name = (form.name || "").trim();
+      const registrationNo = (form.registration_no || "").trim();
+      const countryIso2 = (form.country_iso2 || "").trim().toUpperCase();
+      if (name.length < 2 || name.length > 160 || registrationNo.length < 2 || registrationNo.length > 80 || !companyCountries.some(country => country.iso2 === countryIso2)) { setToast("Enter a valid company name, registration number and country."); return; }
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      setCompanySaving(true);
+      try {
+        const { data, error } = await supabase.from("companies").insert({ name, slug, registration_no: registrationNo, country_iso2: countryIso2, entity_type: "subsidiary", status: "active" }).select("id,name").single();
+        if (error) throw error;
+        setModalOpen(false); setForm({}); setCompanyRefresh(value => value + 1);
+        setToast("Company created: " + data.name); window.setTimeout(() => setToast(""), 4500);
+      } catch (error) { setToast(error?.code === "23505" ? "A company with this name, slug or registration number already exists." : error?.message || "Could not create company."); }
+      finally { setCompanySaving(false); }
+      return;
+    }
     if (active === "branches") {
       const countryCode = (form.country_code || "").trim().toUpperCase();
       if (!form.company_id || !form.name?.trim() || !form.address?.trim() || !form.city?.trim() || !form.state?.trim() || !form.country_iso2 || !form.country?.trim() || !form.pincode?.trim() || !/^[A-Z]{2}$/.test(countryCode)) {
