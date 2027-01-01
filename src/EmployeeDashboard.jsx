@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, CircleUserRound, Clock3, LogOut, Menu, ShieldCheck, X, ArrowRight, CalendarPlus, Wallet, FileText, RefreshCw, CheckCircle2, AlertCircle, Bell, MapPin } from "lucide-react";
 import { supabase } from "./supabase";
 import EmployeeRecords from "./EmployeeRecords.jsx";
+import MessengerWidget from "./MessengerWidget.jsx";
 import "./EmployeeDashboard.css";
 
 const money = (amount, currency) => {
@@ -198,6 +199,7 @@ export default function EmployeeDashboard({ profile }) {
               {section==="profile"&&<><div className="employee-profile-tabs"><button className={profileTab==="personal"?"active":""} onClick={()=>setProfileTab("personal")}><CircleUserRound size={15}/>Personal details</button><button className={profileTab==="documents"?"active":""} onClick={()=>setProfileTab("documents")}><FileText size={15}/>Documents</button><button className={profileTab==="bank"?"active":""} onClick={()=>setProfileTab("bank")}><Wallet size={15}/>Bank details</button></div>{profileTab==="personal"?<section className="employee-panel"><div className="employee-panel-heading"><div><span className="employee-eyebrow">PERSONAL RECORD</span><h2>My personal details</h2></div><CircleUserRound size={20}/></div><div className="employee-details-grid"><div><span>Full name</span><b>{employee.full_name}</b></div><div><span>Employee ID</span><b>{employee.employee_code}</b></div><div><span>Email address</span><b>{employee.email||"Not provided"}</b></div><div><span>Contact number</span><b>{employee.phone||"Not provided"}</b></div><div><span>Designation</span><b>{employee.job_title}</b></div><div><span>Joining date</span><b>{dateLabel(employee.joining_date)}</b></div><div><span>Salary</span><b>{money(employee.compensation_amount,employee.compensation_currency)} / {employee.compensation_frequency}</b></div><div><span>Employment status</span><b className="employee-status">{employee.status}</b></div><div><span>Company</span><b>{employee.company?.name||"—"}</b></div><div><span>Branch</span><b>{employee.branch?.name||"—"}</b></div></div><p className="employee-profile-note"><ShieldCheck size={15}/> For corrections to your employee record, contact your HR administrator.</p></section>:<EmployeeRecords employee={employee} mode="employee"/>}</>}
             </>
           )}
+          <MessengerWidget profile={profile}/>
           <footer className="employee-footer">© {new Date().getFullYear()} BEAUZEAD LTD · Employee self-service</footer>
         </div>
       </main>
