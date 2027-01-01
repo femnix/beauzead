@@ -12,6 +12,7 @@ import { supabase } from "./supabase";
 import AdminHiringPanel from "./AdminHiringPanel.jsx";
 import AdminAttendanceLeave from "./AdminAttendanceLeave.jsx";
 import AdminPayrollPanel from "./AdminPayrollPanel.jsx";
+import EmployeeRecords from "./EmployeeRecords.jsx";
 import "./AdminDashboard.css";
 
 const navGroups = [
@@ -1979,6 +1980,7 @@ function AdminDashboard({ profile }) {
               <div><small>JOINING DATE</small><b>{selectedEmployee.joining_date || "—"}</b></div>
               <div><small>SALARY</small><b>{selectedEmployee.compensation_amount == null ? "—" : [selectedEmployee.compensation_currency,selectedEmployee.compensation_amount,selectedEmployee.compensation_frequency].filter(Boolean).join(" · ")}</b></div>
             </div>
+            <EmployeeRecords employee={selectedEmployee} mode="admin"/>
             <div className="ca-modal-actions">
               <button type="button" className="ca-button secondary" onClick={() => setSelectedEmployee(null)}>Close</button>
               {employeeLoginProfile ? (
