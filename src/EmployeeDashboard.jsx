@@ -31,7 +31,9 @@ export default function EmployeeDashboard({ profile }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [leaveForm, setLeaveForm] = useState({ leave_type_code:"",start_date:"",end_date:"",reason:"" });
-  const [leaveSaving, setLeaveSaving] = useState(false);\n  const [now, setNow] = useState(() => new Date());\n  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [leaveSaving, setLeaveSaving] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
