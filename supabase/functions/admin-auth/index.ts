@@ -378,11 +378,6 @@ Deno.serve(async (request: Request) => {
         return json({ error: "Invalid User ID or password." }, 401);
       }
 
-      const requestedRole = typeof body.roleCode === "string" ? body.roleCode : "";
-      if (!["employee", "administrator"].includes(requestedRole)) {
-        return json({ error: "Select a valid portal role." }, 400);
-      }
-
       const { data: profile, error: profileError } = await admin
         .from("user_profiles")
         .select("id, auth_email, role_code, is_active, must_change_password, employee_id")
@@ -404,13 +399,12 @@ Deno.serve(async (request: Request) => {
         return json({ error: "Invalid User ID or password." }, 401);
       }
 
-      const roleMatches = requestedRole === "employee"
-        ? profile.role_code === "employee"
-        : adminRoles.includes(profile.role_code);
-      if (!roleMatches) {
-        return json({ error: "Invalid User ID or password for the selected portal." }, 401);
+      const isEmployee = profile.role_code === "employee";
+      const isAdministrator = adminRoles.includes(profile.role_code);
+      if (!isEmployee && !isAdministrator) {
+        return json({ error: "This account is not authorised to access the portal." }, 403);
       }
-      if (requestedRole === "employee") {
+      if (isEmployee) {
         if (!profile.employee_id) return json({ error: "This employee login is not linked to an employee record." }, 403);
         const { data: employee, error: employeeError } = await admin
           .from("employees")
