@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, CircleUserRound, Clock3, LogOut, Menu, ShieldCheck, X, ArrowRight, CalendarPlus, Wallet, RefreshCw, CheckCircle2, AlertCircle } from "lucide-react";
+import { CalendarDays, CircleUserRound, Clock3, LogOut, Menu, ShieldCheck, X, ArrowRight, CalendarPlus, Wallet, RefreshCw, CheckCircle2, AlertCircle, Bell } from "lucide-react";
 import { supabase } from "./supabase";
 import "./EmployeeDashboard.css";
 
@@ -31,7 +31,7 @@ export default function EmployeeDashboard({ profile }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [leaveForm, setLeaveForm] = useState({ leave_type_code:"",start_date:"",end_date:"",reason:"" });
-  const [leaveSaving, setLeaveSaving] = useState(false);
+  const [leaveSaving, setLeaveSaving] = useState(false);\n  const [now, setNow] = useState(() => new Date());\n  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -67,7 +67,7 @@ export default function EmployeeDashboard({ profile }) {
     }
   },[profile.employee_id]);
 
-  useEffect(()=>{let active=true;load().catch(e=>{if(active){setError(e?.message||"Could not load employee workspace.");setLoading(false);}});return()=>{active=false;};},[load]);
+  useEffect(() => { const timer = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(timer); }, []);\n\n  useEffect(()=>{let active=true;load().catch(e=>{if(active){setError(e?.message||"Could not load employee workspace.");setLoading(false);}});return()=>{active=false;};},[load]);
 
   const openSession = openAttendance;
   const completedToday = useMemo(()=>attendance.some(row=>row.attendance_date===new Date().toISOString().slice(0,10)&&row.clock_out_at),[attendance]);
@@ -116,13 +116,13 @@ export default function EmployeeDashboard({ profile }) {
         <div className="employee-brand"><img src="/beauzead-wordmark.png" alt="BEAUZEAD"/><span>EMPLOYEE PORTAL</span></div>
         <div className="employee-nav-label">WORKSPACE</div>
         <nav>{nav.map(item=>{const Icon=item.icon;return <button key={item.id} className={section===item.id?"active":""} onClick={()=>{setSection(item.id);setSidebarOpen(false);setNotice(null);}}><Icon size={17}/>{item.label}</button>;})}</nav>
-        <div className="employee-sidebar-bottom"><div className="employee-secure"><ShieldCheck size={16}/><span>Secure employee access</span></div><button className="employee-logout" onClick={signOut}><LogOut size={16}/>Sign out</button></div>
+        <div className="employee-sidebar-bottom"><button className="employee-logout" onClick={signOut}><LogOut size={16}/>Sign out</button></div>
       </aside>
       {sidebarOpen&&<button className="employee-sidebar-scrim" aria-label="Close navigation" onClick={()=>setSidebarOpen(false)}/>}
       <main className="employee-main">
-        <header className="employee-topbar"><button className="employee-menu-button" onClick={()=>setSidebarOpen(value=>!value)} aria-label="Toggle navigation">{sidebarOpen?<X size={20}/>:<Menu size={20}/>}</button><div><span>BEAUZEAD LTD</span><b>Employee workspace</b></div><button className="employee-top-signout" onClick={signOut}><LogOut size={15}/>Sign out</button></header>
+        <header className="employee-topbar"><button className="employee-menu-button" onClick={()=>setSidebarOpen(value=>!value)} aria-label="Toggle navigation">{sidebarOpen?<X size={20}/>:<Menu size={20}/>}</button><div className="employee-topbar-brand"><span>BEAUZEAD LTD</span><b>Employee workspace</b></div><div className="employee-topbar-branch"><span>ASSIGNED BRANCH</span><b>{employee?.branch?.name || "Branch not assigned"}</b></div><div className="employee-topbar-datetime"><b>{now.toLocaleDateString(undefined,{weekday:"short",day:"2-digit",month:"short",year:"numeric"})}</b><span>{now.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit",second:"2-digit"})}</span></div><div className="employee-notification-wrap"><button className="employee-notification-button" aria-label="Notifications" title="Notifications" onClick={()=>setNotificationsOpen(v=>!v)}><Bell size={19}/></button>{notificationsOpen&&<div className="employee-notification-popover"><b>Notifications</b><p>No new notifications.</p></div>}</div><button className="employee-top-signout" onClick={signOut}><LogOut size={15}/>Sign out</button></header>
         <div className="employee-content">
-          <div className="employee-welcome"><div><span className="employee-eyebrow">EMPLOYEE PORTAL</span><h1>{section==="profile"?"My profile":section==="attendance"?"Attendance":section==="leave"?"Leave requests":"Welcome, "+(profile.full_name||"Employee")}</h1><p>{section==="attendance"?"Record your working time and review attendance history.":section==="leave"?"Submit a leave request and track HR decisions.":section==="profile"?"Review your employment information.":"Your employment, attendance and salary overview."}</p></div><div className="employee-avatar">{(profile.full_name||"E").trim().charAt(0).toUpperCase()}</div></div>
+          
           {notice&&<div className={"employee-notice "+notice.type} role="status">{notice.type==="success"?<CheckCircle2 size={17}/>:<AlertCircle size={17}/>}<span>{notice.text}</span><button onClick={()=>setNotice(null)} aria-label="Dismiss"><X size={15}/></button></div>}
           {loading?<div className="employee-loading">Loading your employee information…</div>:error?<div className="employee-error">{error}<button onClick={load}><RefreshCw size={14}/>Retry</button></div>:employee&&(
             <>
@@ -141,7 +141,7 @@ export default function EmployeeDashboard({ profile }) {
                 <section className="employee-panel"><div className="employee-panel-heading"><div><span className="employee-eyebrow">EMPLOYMENT INFORMATION</span><h2>Your employment details</h2></div><CalendarDays size={20}/></div><div className="employee-details-grid"><div><span>Full name</span><b>{employee.full_name}</b></div><div><span>Email address</span><b>{employee.email||"Not provided"}</b></div><div><span>Contact number</span><b>{employee.phone||"Not provided"}</b></div><div><span>Salary basis</span><b>{money(employee.compensation_amount,employee.compensation_currency)} / {employee.compensation_frequency}</b></div><div><span>Company</span><b>{employee.company?.name||"—"}</b></div><div><span>Branch</span><b>{employee.branch?.name||"—"}</b></div></div>{salary&&<p className="employee-calculation-note"><Wallet size={15}/>{salary.calculation_note}</p>}</section>
               </>}
               {section==="attendance"&&<>
-                <section className="employee-attendance-hero"><div><span className="employee-eyebrow">TODAY · SERVER TIMESTAMP</span><h2>{openSession?"Your work session is active":"Record your attendance"}</h2><p>{openSession?"Clock out when your working session is complete.":"Clock in to start today's attendance record."}</p>{openSession&&<div className="employee-clock-meta">Clocked in at <b>{timeLabel(openSession.clock_in_at)}</b></div>}</div><div className="employee-clock-action">{openSession?<button className="employee-clock-out" disabled={busy} onClick={()=>markAttendance("end")}>{busy?"Saving…":"Clock out"}</button>:<button className="employee-clock-in" disabled={busy||completedToday} onClick={()=>markAttendance("start")}>{busy?"Saving…":completedToday?"Today's attendance completed":"Clock in"}</button>}<small>Timestamp is generated by the database, not your device.</small></div></section>
+                <section className="employee-attendance-console"><div className="employee-attendance-console-head"><span className="employee-eyebrow">LIVE ATTENDANCE</span><span className={"employee-attendance-state "+(openSession?"is-active":completedToday?"is-complete":"")}>{openSession?"● ON THE CLOCK":completedToday?"✓ COMPLETED TODAY":"○ NOT CLOCKED IN"}</span></div><div className="employee-attendance-console-body"><div className="employee-attendance-clock-icon"><Clock3 size={30}/></div><h2>{openSession?"Your shift is in progress":completedToday?"Attendance completed for today":"Ready to start your workday?"}</h2><p>{openSession?"Your clock-in has been recorded. Finish your session when you are done.":completedToday?"Your attendance record for today is closed.":"Press the button below to securely record your arrival."}</p>{openSession&&<div className="employee-clock-meta">CLOCKED IN AT <b>{timeLabel(openSession.clock_in_at)}</b></div>}<button className={"employee-attendance-primary "+(openSession?"is-checkout":"")} disabled={busy||(!openSession&&completedToday)} onClick={()=>markAttendance(openSession?"end":"start")}><Clock3 size={20}/>{busy?"PLEASE WAIT…":openSession?"CHECK OUT":"CHECK IN"}<ArrowRight size={18}/></button><small>Attendance time is securely generated by the server.</small></div></section>
                 <section className="employee-panel"><div className="employee-panel-heading"><div><span className="employee-eyebrow">ATTENDANCE LOG</span><h2>Recent attendance</h2></div><Clock3 size={20}/></div><div className="employee-record-list">{attendance.map(row=><article key={row.id}><div><b>{dateLabel(row.attendance_date)}</b><small>Clock in: {timeLabel(row.clock_in_at)}</small></div><div><b>{row.clock_out_at?timeLabel(row.clock_out_at):"Not clocked out"}</b><small>Clock out</small></div><strong>{durationLabel(row.worked_seconds)}</strong></article>)}{!attendance.length&&<p className="employee-empty">No attendance records have been recorded yet.</p>}</div></section>
               </>}
               {section==="leave"&&<>
