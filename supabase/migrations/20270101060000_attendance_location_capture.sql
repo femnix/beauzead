@@ -23,3 +23,5 @@ revoke all on function private.mark_my_attendance_start(double precision,double 
 revoke all on function private.mark_my_attendance_end(double precision,double precision,double precision,text) from public,anon;
 grant execute on function public.mark_my_attendance_start(double precision,double precision,double precision,text) to authenticated;
 grant execute on function public.mark_my_attendance_end(double precision,double precision,double precision,text) to authenticated;
+grant execute on function private.mark_my_attendance_start(double precision,double precision,double precision,text) to authenticated;
+grant execute on function private.mark_my_attendance_end(double precision,double precision,double precision,text) to authenticated;
