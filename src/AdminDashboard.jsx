@@ -191,6 +191,15 @@ const masterDataCatalogs = {
       {key:"is_active",label:"Active",type:"checkbox",defaultValue:true},
     ],
   },
+  designations: {
+    label: "Designations", table: "designations", key: "id", orderBy: "category",
+    columns: [["name","Designation"],["category","Category"],["status","Status"]],
+    fields: [
+      {key:"category",label:"Category",type:"text",required:true,maxLength:100},
+      {key:"name",label:"Designation",type:"text",required:true,maxLength:120},
+      {key:"is_active",label:"Active",type:"checkbox",defaultValue:true},
+    ],
+  },
 };
 
 function getInitials(name = "Admin") {
@@ -271,6 +280,7 @@ function AdminDashboard({ profile }) {
   const [employeeShifts, setEmployeeShifts] = useState([]);
   const [employeeEducationLevels, setEmployeeEducationLevels] = useState([]);
   const [employeeMaritalStatuses, setEmployeeMaritalStatuses] = useState([]);
+  const [employeeDesignations, setEmployeeDesignations] = useState([]);
   const requestedMasterDataKey = searchParams.get("master") || "countries";
   const masterDataKey = Object.prototype.hasOwnProperty.call(masterDataCatalogs, requestedMasterDataKey) ? requestedMasterDataKey : "countries";
   const [masterDataRows, setMasterDataRows] = useState([]);
@@ -742,13 +752,13 @@ function AdminDashboard({ profile }) {
       if (config.key !== config.orderBy) query = query.order(config.key, { ascending: true });
       const [{ data, error }, { data: currencies, error: currencyError }] = await Promise.all([
         query,
-        supabase.from("currencies").select("code,name,symbol").eq("is_active", true).order("name", { ascending: true }),
+        masterDataKey === "countries" ? supabase.from("currencies").select("code,name,symbol").eq("is_active", true).order("name", { ascending: true }) : Promise.resolve({ data: [], error: null }),
       ]);
 
       if (!current) return;
       if (error || currencyError) {
         setMasterDataRows([]);
-        setMasterDataCurrencies([]);
+        setMasterDataCurrencies(currencies || []);
         setMasterDataError(error?.message || currencyError?.message || "Could not load master data.");
         setMasterDataLoading(false);
         return;
@@ -775,6 +785,18 @@ function AdminDashboard({ profile }) {
     return list.filter(row => Object.values(row).some(value => String(value).toLowerCase().includes(query)));
   }, [active, rows, search]);
 
+  useEffect(() => {
+    if (!["employees", "master_data"].includes(active)) return undefined;
+    let current = true;
+    supabase.from("designations").select("id,category,name,is_active").eq("is_active", true).order("category").order("name")
+      .then(({data,error}) => {
+        if (!current) return;
+        if (error) setToast(error.message);
+        else setEmployeeDesignations(data || []);
+      });
+    return () => { current = false; };
+  }, [active, masterDataRefresh]);
+
   const masterDataFilteredRows = useMemo(() => {
     if (!search.trim()) return masterDataRows;
     const query = search.trim().toLowerCase();
@@ -783,6 +805,26 @@ function AdminDashboard({ profile }) {
       return String(value ?? "").toLowerCase().includes(query);
     }));
   }, [masterDataRows, search]);
+
+  const removeMasterDataRecord = async row => {
+    const config = masterDataCatalogs[masterDataKey];
+    if (!config || profile?.role_code !== "super_admin" || !row?.[config.key]) return;
+    if (!window.confirm("Deactivate this " + config.label.toLowerCase().replace(/s$/, "") + "? It will no longer appear in active dropdowns, and existing records will be retained.")) return;
+    setMasterDataSaving(true);
+    try {
+      const { data, error } = await supabase.from(config.table).update({ is_active: false }).eq(config.key, row[config.key]).select(config.key).maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("No record was changed. Check your permissions.");
+      setMasterDataRows(current => current.map(item => item[config.key] === row[config.key] ? {...item,is_active:false} : item).filter(item => item[config.key] !== row[config.key]));
+      setMasterDataRefresh(value => value + 1);
+      setToast(config.label + " record deactivated.");
+      window.setTimeout(() => setToast(""), 4000);
+    } catch (error) {
+      setToast(error?.message || "Could not deactivate record.");
+    } finally {
+      setMasterDataSaving(false);
+    }
+  };
 
   const openMasterDataEdit = row => {
     const config = masterDataCatalogs[masterDataKey];
@@ -1563,7 +1605,7 @@ function AdminDashboard({ profile }) {
                                    row[key] || "—"}
                                 </td>
                               ))}
-                              <td><button type="button" className="ca-master-edit" onClick={() => openMasterDataEdit(row)}><Pencil size={13}/>Edit</button></td>
+                              <td><div className="ca-row-actions"><button type="button" className="ca-master-edit" onClick={() => openMasterDataEdit(row)}><Pencil size={13}/>Edit</button><button type="button" className="ca-master-edit" disabled={masterDataSaving || !row.is_active} onClick={() => removeMasterDataRecord(row)}><X size={13}/>Remove</button></div></td>
                             </tr>
                           ))}
                           {!masterDataFilteredRows.length && <tr><td className="ca-empty" colSpan={masterDataCatalogs[masterDataKey].columns.length+1}>{masterDataLoading ? "Loading master data..." : masterDataError || "No records found."}</td></tr>}
@@ -1669,7 +1711,7 @@ function AdminDashboard({ profile }) {
                     <label>Employee name<input required minLength={2} maxLength={100} value={form.full_name || ""} onChange={event => setForm(current => ({...current,full_name:event.target.value}))} placeholder="Enter full name"/></label>
                     <label>Email address<input type="email" maxLength={254} value={form.email || ""} onChange={event => setForm(current => ({...current,email:event.target.value}))} placeholder="employee@company.com"/></label>
                     <label>Phone number<input type="tel" maxLength={40} value={form.phone || ""} onChange={event => setForm(current => ({...current,phone:event.target.value}))} placeholder="Include country code"/></label>
-                    <label>Designation<input required maxLength={120} value={form.job_title || ""} onChange={event => setForm(current => ({...current,job_title:event.target.value}))} placeholder="e.g. Software Engineer"/></label>
+                    <label>Designation<select required value={form.job_title || ""} onChange={event => setForm(current => ({...current,job_title:event.target.value}))}><option value="">Select designation</option>{employeeDesignations.map(item => <option key={item.id} value={item.name}>{item.name} · {item.category}</option>)}</select></label>
                     <label>Joining date<input required type="date" value={form.joining_date || ""} onChange={event => setForm(current => ({...current,joining_date:event.target.value}))}/></label>
                     <label>Company<select required value={form.company_id || ""} onChange={event => setForm(current => ({...current,company_id:event.target.value,branch_id:"",department_id:""}))}>
                       <option value="" disabled>Select company</option>
