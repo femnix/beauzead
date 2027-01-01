@@ -72,7 +72,7 @@ export default function EmployeeRecords({ employee, mode="employee" }) {
   const saveBank=async e=>{
     e.preventDefault();setSaving(true);setNotice(null);
     try{
-      const payload={employee_id:employee.id,company_id:employee.company_id,...bankForm,status:"pending",employee_submitted_at:new Date().toISOString()};
+      const payload={employee_id:employee.id,company_id:employee.company_id,...bankForm,employee_submitted_at:new Date().toISOString()};
       const result=bank?.id?await supabase.from("employee_bank_details").update(payload).eq("id",bank.id):await supabase.from("employee_bank_details").insert(payload);
       if(result.error)throw result.error;
       setNotice({type:"success",text:"Bank details submitted securely for HR verification."});await load();
