@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, CircleUserRound, Clock3, LogOut, Menu, ShieldCheck, X, ArrowRight, CalendarPlus, Wallet, RefreshCw, CheckCircle2, AlertCircle, Bell } from "lucide-react";
+import { CalendarDays, CircleUserRound, Clock3, LogOut, Menu, ShieldCheck, X, ArrowRight, CalendarPlus, Wallet, FileText, RefreshCw, CheckCircle2, AlertCircle, Bell } from "lucide-react";
 import { supabase } from "./supabase";
 import EmployeeRecords from "./EmployeeRecords.jsx";
 import "./EmployeeDashboard.css";
