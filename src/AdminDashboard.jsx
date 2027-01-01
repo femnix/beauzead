@@ -12,6 +12,8 @@ import { supabase } from "./supabase";
 import AdminHiringPanel from "./AdminHiringPanel.jsx";
 import AdminAttendanceLeave from "./AdminAttendanceLeave.jsx";
 import AdminPayrollPanel from "./AdminPayrollPanel.jsx";
+import AdminHRSettings from "./AdminHRSettings.jsx";
+import MessengerWidget from "./MessengerWidget.jsx";
 import EmployeeRecords from "./EmployeeRecords.jsx";
 import "./AdminDashboard.css";
 
@@ -34,6 +36,7 @@ const navGroups = [
   ]},
   { label: "Operations & finance", items: [
     { id: "attendance", label: "Attendance & leave", icon: Clock3 },
+    { id: "hr_policies", label: "HR policies & holidays", icon: CalendarDays },
     { id: "payroll", label: "Payroll", icon: Wallet },
   ]},
   { label: "Governance", items: [
@@ -1543,7 +1546,11 @@ function AdminDashboard({ profile }) {
           ) : (
             <>
 
-              {active === "attendance" && !["super_admin","company_admin","hr_manager"].includes(profile?.role_code) ? (
+              {active === "hr_policies" && !["super_admin","company_admin","hr_manager"].includes(profile?.role_code) ? (
+                <section className="ca-card"><h2>Access restricted</h2><p>Your account does not have permission to manage HR policies or holidays.</p></section>
+              ) : active === "hr_policies" ? (
+                <AdminHRSettings profile={profile}/>
+              ) : active === "attendance" && !["super_admin","company_admin","hr_manager"].includes(profile?.role_code) ? (
                 <section className="ca-card"><h2>Access restricted</h2><p>Your account does not have permission to review attendance or leave requests.</p></section>
               ) : active === "attendance" ? (
                 <AdminAttendanceLeave profile={profile}/>
@@ -2047,6 +2054,7 @@ function AdminDashboard({ profile }) {
         </div>
       )}
       {toast && <div className="ca-toast"><Check size={16}/>{toast}</div>}
+      <MessengerWidget profile={profile}/>
     </div>
   );
 }
