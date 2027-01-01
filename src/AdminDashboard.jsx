@@ -280,6 +280,7 @@ function AdminDashboard({ profile }) {
   const [employeeShifts, setEmployeeShifts] = useState([]);
   const [employeeEducationLevels, setEmployeeEducationLevels] = useState([]);
   const [employeeMaritalStatuses, setEmployeeMaritalStatuses] = useState([]);
+  const [employeeCurrencies, setEmployeeCurrencies] = useState([]);
   const [employeeDesignations, setEmployeeDesignations] = useState([]);
   const requestedMasterDataKey = searchParams.get("master") || "countries";
   const masterDataKey = Object.prototype.hasOwnProperty.call(masterDataCatalogs, requestedMasterDataKey) ? requestedMasterDataKey : "countries";
@@ -426,6 +427,8 @@ function AdminDashboard({ profile }) {
         { data: shifts, error: shiftError },
         { data: educationLevels, error: educationError },
         { data: maritalStatuses, error: maritalError },
+        { data: designations, error: designationError },
+        { data: currencies, error: currencyError },
       ] = await Promise.all([
         supabase
           .from("employees")
@@ -451,10 +454,12 @@ function AdminDashboard({ profile }) {
         supabase.from("work_shifts").select("code,name").eq("is_active", true).order("sort_order", { ascending: true }),
         supabase.from("education_levels").select("code,name").eq("is_active", true).order("sort_order", { ascending: true }),
         supabase.from("marital_statuses").select("code,name").eq("is_active", true).order("sort_order", { ascending: true }),
+        supabase.from("designations").select("id,category,name").eq("is_active", true).order("category").order("name"),
+        supabase.from("currencies").select("code,name,symbol").eq("is_active", true).order("sort_order").order("name"),
       ]);
 
       if (!current) return;
-      if (error || companyError || branchError || departmentError || countryError || employeeTypeError || shiftError || educationError || maritalError) {
+      if (error || companyError || branchError || departmentError) {
         setRows(existing => ({ ...existing, employees: [] }));
         setEmployeeCompanies([]);
         setEmployeeBranches([]);
@@ -464,7 +469,9 @@ function AdminDashboard({ profile }) {
         setEmployeeShifts([]);
         setEmployeeEducationLevels([]);
         setEmployeeMaritalStatuses([]);
-        setEmployeeLoadError(error?.message || companyError?.message || branchError?.message || departmentError?.message || countryError?.message || employeeTypeError?.message || shiftError?.message || educationError?.message || maritalError?.message || "Could not load employee records and master-data options.");
+        setEmployeeDesignations([]);
+        setEmployeeCurrencies([]);
+        setEmployeeLoadError(error?.message || companyError?.message || branchError?.message || departmentError?.message || "Could not load employee, company, branch or department records.");
         setEmployeesLoading(false);
         return;
       }
@@ -477,6 +484,10 @@ function AdminDashboard({ profile }) {
       setEmployeeShifts(shifts || []);
       setEmployeeEducationLevels(educationLevels || []);
       setEmployeeMaritalStatuses(maritalStatuses || []);
+      setEmployeeDesignations(designationError ? [] : (designations || []));
+      setEmployeeCurrencies(currencyError ? [] : (currencies || []));
+      const optionErrors = [countryError, employeeTypeError, shiftError, educationError, maritalError, designationError, currencyError].filter(Boolean);
+      if (optionErrors.length) setEmployeeLoadError("Some dropdown options could not load: " + optionErrors.map(item => item.message).join("; "));
       setRows(existing => ({
         ...existing,
         employees: (data || []).map(employee => ({
@@ -508,7 +519,7 @@ function AdminDashboard({ profile }) {
     });
 
     return () => { current = false; };
-  }, [active, employeeRefresh]);
+  }, [active, employeeRefresh, masterDataRefresh]);
 
   useEffect(() => {
     if (active !== "jobs") return undefined;
@@ -1050,14 +1061,14 @@ function AdminDashboard({ profile }) {
 
     if (active === "employees") {
       const fullName = (form.full_name || "").trim();
-      if (fullName.length < 2 || fullName.length > 100 || !form.company_id || !form.branch_id || !(form.job_title || "").trim() || !form.joining_date) {
+      if (fullName.length < 2 || fullName.length > 100 || !form.company_id || !form.branch_id || !form.designation_id || !employeeDesignations.some(item => item.id === form.designation_id) || !form.joining_date) {
         setToast("Enter the employee name, designation and joining date, then select a company and branch.");
         return;
       }
 
       const compensationAmount = form.compensation_amount === "" || form.compensation_amount == null ? null : Number(form.compensation_amount);
       const compensationCurrency = (form.compensation_currency || "").trim().toUpperCase();
-      if (compensationAmount === null || !Number.isFinite(compensationAmount) || compensationAmount < 0 || !/^[A-Z]{3}$/.test(compensationCurrency) || !["hourly","weekly","monthly"].includes(form.compensation_frequency)) {
+      if (compensationAmount === null || !Number.isFinite(compensationAmount) || compensationAmount < 0 || !employeeCurrencies.some(item => item.code === compensationCurrency) || !["hourly","weekly","monthly"].includes(form.compensation_frequency)) {
         setToast("Enter a valid salary, three-letter currency code and salary frequency.");
         return;
       }
@@ -1074,6 +1085,7 @@ function AdminDashboard({ profile }) {
         email: (form.email || "").trim().toLowerCase() || null,
         phone: (form.phone || "").trim() || null,
         job_title: (form.job_title || "").trim(),
+        designation_id: form.designation_id || null,
         joining_date: form.joining_date,
         compensation_amount: compensationAmount,
         compensation_currency: compensationCurrency,
@@ -1627,7 +1639,7 @@ function AdminDashboard({ profile }) {
                 <section className="ca-table-card">
                   <div className="ca-table-toolbar"><div className="ca-table-context"><b>{currentConfig.title}</b><span>{filteredRows.length} records</span></div><div className="ca-table-tools"><button type="button" className="ca-filter-button" onClick={exportRows}><Download size={15}/> Export</button>{(modalFields[active] || active === "branches") && <button type="button" className="ca-button primary" onClick={() => openCreate()}><Plus size={16}/>{currentConfig.action}</button>}<label className="ca-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={"Search "+currentConfig.title.toLowerCase()}/></label><button type="button" className="ca-filter-button" onClick={() => setSearch("")}><Filter size={15}/> Clear</button></div></div>
                   <div className="ca-table-wrap"><table><thead><tr>{currentConfig.columns.map(([,label]) => <th key={label}>{label}</th>)}</tr></thead><tbody>
-                    {pageRows(filteredRows).map((row,index) => <tr key={row.id || index}>{currentConfig.columns.map(([key]) => <td key={key}>{active === "jobs" && key === "applicants" ? <button type="button" className="ca-applicant-count-link" onClick={() => choosePage("applicants",{jobId:row.id})}><Users size={13}/><b>{row.applicants ?? 0}</b><span>View applicants</span></button> : active === "branches" && key === "actions" ? <button type="button" className="ca-branch-view-button" onClick={() => setSelectedBranch(row)}><Eye size={13}/>View</button> : active === "employees" && key === "actions" ? <div className="ca-row-actions"><button type="button" className="ca-master-edit" onClick={() => setSelectedEmployee(row.employeeRecord)}><Eye size={13}/>View</button><button type="button" className="ca-master-edit" onClick={() => {const employee=row.employeeRecord;setEmployeeEditingId(employee.id);setForm({full_name:employee.full_name||"",company_id:employee.company_id||"",branch_id:employee.branch_id||"",department_id:employee.department_id||"",country_iso2:employee.country_iso2||"",employee_type_code:employee.employee_type_code||"",work_shift_code:employee.work_shift_code||"",education_level_code:employee.education_level_code||"",marital_status_code:employee.marital_status_code||"",email:employee.email||"",phone:employee.phone||"",job_title:employee.job_title||"",joining_date:employee.joining_date||"",compensation_amount:employee.compensation_amount??"",compensation_currency:employee.compensation_currency||"",compensation_frequency:employee.compensation_frequency||"annual",status:employee.status||"active"});setModalOpen(true);}}><Pencil size={13}/>Edit</button></div> : key==="status" || key==="stage" ? <StatusTag value={row[key]}/> : ["name","title","candidate","employee","action"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> : row[key] || "—"}</td>)}</tr>)}
+                    {pageRows(filteredRows).map((row,index) => <tr key={row.id || index}>{currentConfig.columns.map(([key]) => <td key={key}>{active === "jobs" && key === "applicants" ? <button type="button" className="ca-applicant-count-link" onClick={() => choosePage("applicants",{jobId:row.id})}><Users size={13}/><b>{row.applicants ?? 0}</b><span>View applicants</span></button> : active === "branches" && key === "actions" ? <button type="button" className="ca-branch-view-button" onClick={() => setSelectedBranch(row)}><Eye size={13}/>View</button> : active === "employees" && key === "actions" ? <div className="ca-row-actions"><button type="button" className="ca-master-edit" onClick={() => setSelectedEmployee(row.employeeRecord)}><Eye size={13}/>View</button><button type="button" className="ca-master-edit" onClick={() => {const employee=row.employeeRecord;setEmployeeEditingId(employee.id);setForm({full_name:employee.full_name||"",company_id:employee.company_id||"",branch_id:employee.branch_id||"",department_id:employee.department_id||"",country_iso2:employee.country_iso2||"",employee_type_code:employee.employee_type_code||"",work_shift_code:employee.work_shift_code||"",education_level_code:employee.education_level_code||"",marital_status_code:employee.marital_status_code||"",email:employee.email||"",phone:employee.phone||"",job_title:employee.job_title||"",designation_id:employee.designation_id||"",joining_date:employee.joining_date||"",compensation_amount:employee.compensation_amount??"",compensation_currency:employee.compensation_currency||"",compensation_frequency:employee.compensation_frequency||"annual",status:employee.status||"active"});setModalOpen(true);}}><Pencil size={13}/>Edit</button></div> : key==="status" || key==="stage" ? <StatusTag value={row[key]}/> : ["name","title","candidate","employee","action"].includes(key) ? <b className="ca-cell-title">{row[key] || "—"}</b> : row[key] || "—"}</td>)}</tr>)}
                     {!filteredRows.length && <tr><td className="ca-empty" colSpan={currentConfig.columns.length}>{active === "companies" && companiesLoading ? "Loading companies..." : active === "companies" && companiesLoadError ? companiesLoadError : active === "branches" && branchesLoading ? "Loading branches..." : active === "branches" && branchLoadError ? branchLoadError : active === "employees" && employeesLoading ? "Loading employees..." : active === "employees" && employeeLoadError ? employeeLoadError : active === "jobs" && jobsLoading ? "Loading job listings..." : active === "jobs" && jobLoadError ? jobLoadError : active === "departments" && departmentsLoading ? "Loading departments..." : active === "departments" && departmentLoadError ? departmentLoadError : "No records available."}</td></tr>}
                   </tbody></table></div>
                   {renderPagination(filteredRows.length)}
@@ -1711,7 +1723,7 @@ function AdminDashboard({ profile }) {
                     <label>Employee name<input required minLength={2} maxLength={100} value={form.full_name || ""} onChange={event => setForm(current => ({...current,full_name:event.target.value}))} placeholder="Enter full name"/></label>
                     <label>Email address<input type="email" maxLength={254} value={form.email || ""} onChange={event => setForm(current => ({...current,email:event.target.value}))} placeholder="employee@company.com"/></label>
                     <label>Phone number<input type="tel" maxLength={40} value={form.phone || ""} onChange={event => setForm(current => ({...current,phone:event.target.value}))} placeholder="Include country code"/></label>
-                    <label>Designation<select required value={form.job_title || ""} onChange={event => setForm(current => ({...current,job_title:event.target.value}))}><option value="">Select designation</option>{employeeDesignations.map(item => <option key={item.id} value={item.name}>{item.name} · {item.category}</option>)}</select></label>
+                    <label>Designation<select required value={form.designation_id || ""} onChange={event => {const item=employeeDesignations.find(option=>option.id===event.target.value);setForm(current=>({...current,designation_id:event.target.value,job_title:item?.name||""}));}}><option value="">Select designation</option>{employeeDesignations.map(item => <option key={item.id} value={item.id}>{item.name} · {item.category}</option>)}</select></label>
                     <label>Joining date<input required type="date" value={form.joining_date || ""} onChange={event => setForm(current => ({...current,joining_date:event.target.value}))}/></label>
                     <label>Company<select required value={form.company_id || ""} onChange={event => setForm(current => ({...current,company_id:event.target.value,branch_id:"",department_id:""}))}>
                       <option value="" disabled>Select company</option>
@@ -1746,7 +1758,7 @@ function AdminDashboard({ profile }) {
                       {employeeMaritalStatuses.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
                     </select></label>
                     <label>Salary amount<input required type="number" min="0" step="0.01" value={form.compensation_amount ?? ""} onChange={event => setForm(current => ({...current,compensation_amount:event.target.value}))} placeholder="Enter salary amount"/></label>
-                    <label>Salary currency<input required minLength={3} maxLength={3} value={form.compensation_currency || ""} onChange={event => setForm(current => ({...current,compensation_currency:event.target.value.toUpperCase()}))} placeholder="e.g. GBP"/></label>
+                    <label>Salary currency<select required value={form.compensation_currency || ""} onChange={event => setForm(current => ({...current,compensation_currency:event.target.value}))}><option value="">Select currency</option>{employeeCurrencies.map(currency=><option key={currency.code} value={currency.code}>{currency.code} · {currency.name} ({currency.symbol})</option>)}</select></label>
                     <label>Salary calculation<select required value={form.compensation_frequency || "monthly"} onChange={event => setForm(current => ({...current,compensation_frequency:event.target.value}))}>
                       <option value="hourly">Hourly</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
                     </select></label>
