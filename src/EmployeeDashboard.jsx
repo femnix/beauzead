@@ -51,14 +51,14 @@ export default function EmployeeDashboard({ profile }) {
         supabase.from("leave_types").select("code,name,description").eq("is_active",true).order("sort_order").order("name"),
         supabase.from("leave_requests").select("id,leave_type_code,start_date,end_date,reason,status,reviewer_note,created_at,leave_type:leave_types(name)").eq("employee_id",profile.employee_id).order("created_at",{ascending:false}).limit(50),
         supabase.rpc("get_my_salary_estimate"),
-        supabase.from("work_shifts").select("code,name").eq("code",profile.work_shift_code||"general").maybeSingle(),
+        supabase.from("work_shifts").select("code,name").eq("is_active",true),
       ]);
       if (employeeResult.error || !employeeResult.data) {
         setError(errorText(employeeResult.error,"Your employee record could not be found."));
         return;
       }
       setEmployee(employeeResult.data);
-      setShiftName(shiftResult.data?.name||employeeResult.data.work_shift_code||"Assigned shift");
+      setShiftName((shiftResult.data||[]).find(s=>s.code===employeeResult.data.work_shift_code)?.name||employeeResult.data.work_shift_code||"Assigned shift");
       if (attendanceResult.error) setError(errorText(attendanceResult.error,"Attendance history could not be loaded."));
       else setAttendance(attendanceResult.data || []);
       if (openAttendanceResult.error) setError(errorText(openAttendanceResult.error,"Open attendance session could not be checked."));
