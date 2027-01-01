@@ -439,7 +439,7 @@ function AdminDashboard({ profile }) {
       ] = await Promise.all([
         supabase
           .from("employees")
-          .select("id,employee_code,full_name,company_id,branch_id,department_id,designation_id,status,country_iso2,employee_type_code,work_shift_code,education_level_code,marital_status_code,email,phone,job_title,joining_date,compensation_amount,compensation_currency,compensation_frequency,created_at,company:companies(name),branch:branches(name),department:departments(name),country:countries!employees_country_iso2_fkey(name),employee_type:employee_types!employees_employee_type_code_fkey(name),work_shift:work_shifts!employees_work_shift_code_fkey(name),education_level:education_levels!employees_education_level_code_fkey(name),marital_status:marital_statuses!employees_marital_status_code_fkey(name),login_profile:user_profiles!user_profiles_employee_id_fkey(id,user_id,must_change_password,is_active)")
+          .select("id,employee_code,full_name,company_id,branch_id,department_id,designation_id,status,country_iso2,employee_type_code,work_shift_code,education_level_code,marital_status_code,email,phone,job_title,joining_date,compensation_amount,compensation_currency,compensation_frequency,created_at,company:companies(name),branch:branches(name),department:departments(name),country:countries!employees_country_iso2_fkey(name),employee_type:employee_types!employees_employee_type_code_fkey(name),work_shift:work_shifts!employees_work_shift_code_fkey(name),education_level:education_levels!employees_education_level_code_fkey(name),marital_status:marital_statuses!employees_marital_status_code_fkey(name),login_profile:user_profiles!user_profiles_employee_id_fkey(id,user_id,must_change_password,is_active),designation:designations!employees_designation_id_fkey(name,category)")
           .order("created_at", { ascending: false }),
         supabase
           .from("companies")
@@ -514,7 +514,7 @@ function AdminDashboard({ profile }) {
           branch: employee.branch?.name || "—",
           status: employee.status,
           email: employee.email || "—",
-          jobTitle: employee.job_title || "—",
+          jobTitle: employee.designation?.name || employee.job_title || "—",
           salary: [employee.compensation_currency, employee.compensation_amount, employee.compensation_frequency].filter(value => value !== null && value !== undefined && value !== "").join(" / ") || "—",
           employeeRecord: employee,
         })),
@@ -1080,6 +1080,25 @@ function AdminDashboard({ profile }) {
       const compensationCurrency = (form.compensation_currency || "").trim().toUpperCase();
       if (compensationAmount === null || !Number.isFinite(compensationAmount) || compensationAmount < 0 || !employeeCurrencies.some(item => item.code === compensationCurrency) || !employeeFrequencies.some(item => item.code === form.compensation_frequency)) {
         setToast("Enter a valid salary, three-letter currency code and salary frequency.");
+        return;
+      }
+      const selectedCompany = employeeCompanies.find(item => item.id === form.company_id);
+      const selectedBranch = employeeBranches.find(item => item.id === form.branch_id);
+      const selectedDepartment = form.department_id ? employeeDepartments.find(item => item.id === form.department_id) : null;
+      if (!selectedCompany || !selectedBranch || selectedBranch.company_id !== selectedCompany.id || (form.department_id && (!selectedDepartment || selectedDepartment.company_id !== selectedCompany.id))) {
+        setToast("Choose a branch and department that belong to the selected company.");
+        return;
+      }
+      const activeSelections = [
+        [form.country_iso2, employeeCountries, "iso2", "country"],
+        [form.employee_type_code, employeeTypes, "code", "employee type"],
+        [form.work_shift_code, employeeShifts, "code", "work shift"],
+        [form.education_level_code, employeeEducationLevels, "code", "education level"],
+        [form.marital_status_code, employeeMaritalStatuses, "code", "marital status"],
+      ];
+      const invalidSelection = activeSelections.find(([value, options, key]) => value && !options.some(option => option[key] === value));
+      if (invalidSelection) {
+        setToast("The selected " + invalidSelection[3] + " is no longer active. Refresh the form and select another value.");
         return;
       }
       const payload = {
@@ -1972,7 +1991,7 @@ function AdminDashboard({ profile }) {
                   <LockKeyhole size={15}/>Create login credentials
                 </button>
               )}
-              <button type="button" className="ca-button primary" onClick={() => {const employee=selectedEmployee;setSelectedEmployee(null);setEmployeeEditingId(employee.id);setForm({full_name:employee.full_name||"",company_id:employee.company_id||"",branch_id:employee.branch_id||"",department_id:employee.department_id||"",country_iso2:employee.country_iso2||"",employee_type_code:employee.employee_type_code||"",work_shift_code:employee.work_shift_code||"",education_level_code:employee.education_level_code||"",marital_status_code:employee.marital_status_code||"",email:employee.email||"",phone:employee.phone||"",job_title:employee.job_title||"",joining_date:employee.joining_date||"",compensation_amount:employee.compensation_amount??"",compensation_currency:employee.compensation_currency||"",compensation_frequency:employee.compensation_frequency||"annual",status:employee.status||"active"});setModalOpen(true);}}><Pencil size={15}/>Edit employee</button>
+              <button type="button" className="ca-button primary" onClick={() => {const employee=selectedEmployee;setSelectedEmployee(null);setEmployeeEditingId(employee.id);setForm({full_name:employee.full_name||"",company_id:employee.company_id||"",branch_id:employee.branch_id||"",department_id:employee.department_id||"",country_iso2:employee.country_iso2||"",employee_type_code:employee.employee_type_code||"",work_shift_code:employee.work_shift_code||"",education_level_code:employee.education_level_code||"",marital_status_code:employee.marital_status_code||"",email:employee.email||"",phone:employee.phone||"",job_title:employee.job_title||"",designation_id:employee.designation_id||"",joining_date:employee.joining_date||"",compensation_amount:employee.compensation_amount??"",compensation_currency:employee.compensation_currency||"",compensation_frequency:employee.compensation_frequency||"annual",status:employee.status||"active"});setModalOpen(true);}}><Pencil size={15}/>Edit employee</button>
             </div>
           </section>
         </div>
