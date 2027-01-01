@@ -795,7 +795,6 @@ function SignIn({ portalRole = "employee" }) {
   const [showPassword, setShowPassword] = useState(false);
   const [feedback, setFeedback] = useState(location.state?.message || "");
   const [submitting, setSubmitting] = useState(false);
-  const [roleChoice, setRoleChoice] = useState(portalRole === "employer" ? "administrator" : "employee");
   const [forcePasswordChange, setForcePasswordChange] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -812,7 +811,6 @@ function SignIn({ portalRole = "employee" }) {
         .eq("id", session.user.id)
         .maybeSingle();
       if (current && profile?.is_active && profile.must_change_password) {
-        setRoleChoice(profile.role_code === "employee" ? "employee" : "administrator");
         setForcePasswordChange(true);
         setFeedback("For your security, create a new password before continuing.");
       }
@@ -837,7 +835,7 @@ function SignIn({ portalRole = "employee" }) {
     setFeedback("");
     try {
       const { data, error } = await supabase.functions.invoke("admin-auth", {
-        body: { action: "login", userId: form.userId, password: form.password, roleCode: roleChoice },
+        body: { action: "login", userId: form.userId, password: form.password },
       });
       if (error) {
         let message = error.message || "Sign in failed.";
@@ -913,7 +911,7 @@ function SignIn({ portalRole = "employee" }) {
           <div className="portal-form-heading">
             <span className="portal-kicker">BEAUZEAD LTD · PORTAL</span>
             <h2>{forcePasswordChange ? "Set your new password" : "Sign in to your account"}</h2>
-            <p>{forcePasswordChange ? "This step is required before you can access your employee workspace." : "Choose your portal role, then enter your assigned credentials."}</p>
+            <p>{forcePasswordChange ? "This step is required before you can access your workspace." : "Enter your assigned credentials. Your account access is determined automatically."}</p>
           </div>
 
           {forcePasswordChange ? (
@@ -926,10 +924,6 @@ function SignIn({ portalRole = "employee" }) {
             </form>
           ) : (
             <>
-              <div className="portal-role-selector" role="group" aria-label="Select portal role">
-                <button type="button" className={roleChoice === "employee" ? "active" : ""} onClick={() => {setRoleChoice("employee");setFeedback("");}}><UserRound size={16}/><span>Employee</span><small>Employee workspace</small></button>
-                <button type="button" className={roleChoice === "administrator" ? "active" : ""} onClick={() => {setRoleChoice("administrator");setFeedback("");}}><ShieldCheck size={16}/><span>Administrator</span><small>Management workspace</small></button>
-              </div>
               <form className="portal-form" onSubmit={submit}>
                 <label className="portal-field"><span>User ID</span><input type="text" name="userId" value={form.userId} onChange={update} autoComplete="username" placeholder="Enter your User ID" required /></label>
                 <label className="portal-field">
@@ -944,7 +938,6 @@ function SignIn({ portalRole = "employee" }) {
                 {feedback && <p className="portal-feedback" role="status">{feedback}</p>}
               </form>
               <div className="portal-signup"><span>Need an account?</span><Link to={contactUrl} className="portal-text-link">Contact BEAUZEAD</Link></div>
-              {roleChoice === "administrator" && <div className="portal-contact-note"><LockKeyhole size={15}/><p>First administrator? <Link to="/admin/setup">Set up the initial admin account</Link>.</p></div>}
             </>
           )}
         </div>
