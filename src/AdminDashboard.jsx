@@ -747,7 +747,7 @@ function AdminDashboard({ profile }) {
     setMasterDataError("");
 
     const loadMasterData = async () => {
-      let query = supabase.from(config.table).select(config.select || "*");
+      let query = supabase.from(config.table).select(config.select || "*").eq("is_active", true);
       if (config.orderBy) query = query.order(config.orderBy, { ascending: true });
       if (config.key !== config.orderBy) query = query.order(config.key, { ascending: true });
       const [{ data, error }, { data: currencies, error: currencyError }] = await Promise.all([
