@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { FileText, UploadCloud, Eye, CheckCircle2, AlertCircle, Landmark, Send, LoaderCircle, X } from "lucide-react";
+import "./EmployeeRecords.css";
 
 const DOCS = [
   ["address_proof","Address proof"],["educational_certificate","Educational certificates"],
