@@ -22,7 +22,8 @@ export default function EmployeeRecords({ employee, mode="employee" }) {
   const [uploading,setUploading]=useState("");
   const [saving,setSaving]=useState(false);
   const [requesting,setRequesting]=useState("");
-  const [notice,setNotice]=useState(null);\n  const [requestResult,setRequestResult]=useState(null);
+  const [notice,setNotice]=useState(null);
+  const [requestResult,setRequestResult]=useState(null);
   const [preview,setPreview]=useState(null);
   const [bankForm,setBankForm]=useState({account_holder_name:"",bank_name:"",account_number:"",routing_code:"",iban:"",swift_bic:"",bank_branch:"",currency_code:""});
   const [selectedDocs,setSelectedDocs]=useState(["address_proof","educational_certificate","experience_certificate","photo"]);
