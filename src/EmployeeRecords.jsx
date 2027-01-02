@@ -22,7 +22,7 @@ export default function EmployeeRecords({ employee, mode="employee" }) {
   const [uploading,setUploading]=useState("");
   const [saving,setSaving]=useState(false);
   const [requesting,setRequesting]=useState("");
-  const [notice,setNotice]=useState(null);
+  const [notice,setNotice]=useState(null);\n  const [requestResult,setRequestResult]=useState(null);
   const [preview,setPreview]=useState(null);
   const [bankForm,setBankForm]=useState({account_holder_name:"",bank_name:"",account_number:"",routing_code:"",iban:"",swift_bic:"",bank_branch:"",currency_code:""});
   const [selectedDocs,setSelectedDocs]=useState(["address_proof","educational_certificate","experience_certificate","photo"]);
@@ -81,14 +81,14 @@ export default function EmployeeRecords({ employee, mode="employee" }) {
     finally{setSaving(false);}
   };
   const sendRequest=async type=>{
-    setRequesting(type);setNotice(null);
+    setRequesting(type);setRequestResult({status:"loading",title:"Sending secure HR request",message:"Creating or verifying employee portal access and delivering the email…"});
     try{
       const {data,error}=await supabase.functions.invoke("employee-hr-requests",{body:{employeeId:employee.id,requestType:type,requestedItems:type==="documents"?selectedDocs:[],message:requestMessage}});
       if(error)throw error;
-      if(data?.error)throw new Error(data.error);
-      setNotice({type:"success",text:data?.emailSent?"Official request email sent to "+employee.email:"Request saved, but email delivery needs attention."});
+      if(!data?.success||!data?.emailSent)throw new Error(data?.error||data?.emailError||"The request email could not be delivered.");
+      setRequestResult({status:"success",title:"Request email sent",message:"The employee has received the HR request and secure portal access instructions.",requestId:data.requestId});
       setRequestMessage("");await load();
-    }catch(e){setNotice({type:"error",text:e.message||"Request could not be sent."});}
+    }catch(e){setRequestResult({status:"error",title:"Request could not be sent",message:e.message||"The request could not be completed. No success has been recorded."});}
     finally{setRequesting("");}
   };
   const title=type=>DOCS.find(x=>x[0]===type)?.[1]||type;
@@ -104,6 +104,7 @@ export default function EmployeeRecords({ employee, mode="employee" }) {
       <div className="ehr-section-head"><div><b>Bank account information</b><small>Restricted payroll information · Visible only to you and authorised HR</small></div>{isAdmin&&<button className="ehr-action" disabled={!!requesting||!employee.email} onClick={()=>sendRequest("bank_details")}>{requesting==="bank_details"?<LoaderCircle size={14} className="ehr-spin"/>:<Send size={14}/>}Request bank details</button>}</div>
       {isAdmin?<div className="ehr-bank-read"><div><small>ACCOUNT HOLDER</small><b>{bank?.account_holder_name||"Not submitted"}</b></div><div><small>BANK</small><b>{bank?.bank_name||"—"}</b></div><div><small>ACCOUNT NUMBER</small><b>{bank?.account_number?"••••"+bank.account_number.slice(-4):"—"}</b></div><div><small>ROUTING / IFSC</small><b>{bank?.routing_code||"—"}</b></div><div><small>IBAN</small><b>{bank?.iban||"—"}</b></div><div><small>SWIFT / BIC</small><b>{bank?.swift_bic||"—"}</b></div><div><small>BRANCH</small><b>{bank?.bank_branch||"—"}</b></div><div><small>CURRENCY</small><b>{bank?.currency_code||"—"}</b></div><span className={"ehr-status "+(bank?.status||"pending")}>{bank?.status||"Not submitted"}</span></div>:<form className="ehr-bank-form" onSubmit={saveBank}><label>Account holder name<input required maxLength={120} value={bankForm.account_holder_name} onChange={e=>setBankForm(v=>({...v,account_holder_name:e.target.value}))}/></label><label>Bank name<input required maxLength={120} value={bankForm.bank_name} onChange={e=>setBankForm(v=>({...v,bank_name:e.target.value}))}/></label><label>Account number<input required maxLength={34} autoComplete="off" value={bankForm.account_number} onChange={e=>setBankForm(v=>({...v,account_number:e.target.value}))}/></label><label>Routing / IFSC / Sort code<input maxLength={40} value={bankForm.routing_code} onChange={e=>setBankForm(v=>({...v,routing_code:e.target.value}))}/></label><label>IBAN<input maxLength={34} value={bankForm.iban} onChange={e=>setBankForm(v=>({...v,iban:e.target.value.toUpperCase()}))}/></label><label>SWIFT / BIC<input maxLength={11} value={bankForm.swift_bic} onChange={e=>setBankForm(v=>({...v,swift_bic:e.target.value.toUpperCase()}))}/></label><label>Bank branch<input maxLength={120} value={bankForm.bank_branch} onChange={e=>setBankForm(v=>({...v,bank_branch:e.target.value}))}/></label><label>Account currency<select required value={bankForm.currency_code} onChange={e=>setBankForm(v=>({...v,currency_code:e.target.value}))}><option value="">Select currency</option>{currencies.map(c=><option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}</select></label><button className="ehr-action" disabled={saving}>{saving?<LoaderCircle size={14} className="ehr-spin"/>:<CheckCircle2 size={14}/>}Submit bank details</button></form>}
     </>}
+    {requestResult&&<div className="ehr-result-backdrop" role="presentation"><section className={"ehr-result-modal "+requestResult.status} role="dialog" aria-modal="true" aria-labelledby="ehr-result-title">{requestResult.status==="loading"?<LoaderCircle className="ehr-result-icon ehr-spin" size={30}/>:requestResult.status==="success"?<CheckCircle2 className="ehr-result-icon" size={34}/>:<AlertCircle className="ehr-result-icon" size={34}/>}<h3 id="ehr-result-title">{requestResult.title}</h3><p>{requestResult.message}</p>{requestResult.requestId&&<small>Request reference: {requestResult.requestId}</small>}{requestResult.status!=="loading"&&<button className="ehr-action" onClick={()=>setRequestResult(null)}>Close</button>}</section></div>}
     {preview&&<div className="ehr-preview-backdrop" onMouseDown={()=>setPreview(null)}><div className="ehr-preview" onMouseDown={e=>e.stopPropagation()}><header><b>{preview.name}</b><button onClick={()=>setPreview(null)}><X size={17}/></button></header>{preview.type.startsWith("image/")?<img src={preview.url} alt={preview.name}/>:<iframe src={preview.url} title={preview.name}/>}</div></div>}
   </section>;
 }
