@@ -48,20 +48,24 @@ Deno.serve(async req => {
    if(insertErr){await admin.auth.admin.deleteUser(createdUserId);throw insertErr;}
    accountCreated=true;
   }
-  const portalUrl=Deno.env.get("EMPLOYEE_PORTAL_URL")||"https://beauzead.com/employee/dashboard";
+  const portalUrl=String(config.employee_portal_url||Deno.env.get("EMPLOYEE_PORTAL_URL")||"https://beauzead.com/employee/dashboard");
   const {data:linkData,error:linkErr}=await admin.auth.admin.generateLink({type:"recovery",email:authEmail,options:{redirectTo:portalUrl}});
   if(linkErr||!linkData?.properties?.action_link) {
    if(createdUserId){await admin.from("user_profiles").delete().eq("id",createdUserId);await admin.auth.admin.deleteUser(createdUserId);}
    throw linkErr||new Error("Could not generate a secure password setup link.");
   }
-  const items=Array.isArray(body.requestedItems)?body.requestedItems.map((x:unknown)=>String(x)):[], allowed=["address_proof","educational_certificate","experience_certificate","photo","identity_proof","other"];
-  if(type==="documents"&&(!items.length||items.some((x:string)=>!allowed.includes(x)))) return reply({error:"Select valid document types."},422,h);
+  const {data:settings,error:settingsError}=await admin.from("hr_system_settings").select("setting_key,setting_value").in("setting_key",["employee_document_types","employee_portal_url"]);
+  if(settingsError) throw settingsError;
+  const config=Object.fromEntries((settings||[]).map((row:any)=>[row.setting_key,row.setting_value]));
+  const configuredTypes=Array.isArray(config.employee_document_types)?config.employee_document_types:[];
+  const items=Array.isArray(body.requestedItems)?body.requestedItems.map((x:unknown)=>String(x)):[];
+  if(type==="documents"&&(!items.length||items.some((x:string)=>!configuredTypes.some((entry:any)=>entry.code===x)))) return reply({error:"Select valid document types configured by Human Resources."},422,h);
   const message=String(body.message||"").trim().slice(0,1000);
   const {data:request,error:saveErr}=await admin.from("employee_hr_requests").insert({employee_id:employee.id,company_id:employee.company_id,request_type:type,requested_items:type==="documents"?items:[],message,requested_by:actor.id}).select("id").single();
   if(saveErr) throw saveErr;
   savedRequestId=request.id;
-  const labels:Record<string,string>={address_proof:"Address proof",educational_certificate:"Educational certificates",experience_certificate:"Experience certificate",photo:"Photograph",identity_proof:"Identity proof",other:"Other supporting document"};
-  const requested=type==="documents"?items.map((x:string)=>labels[x]).join(", "):"Bank account details";
+  const labels=new Map(configuredTypes.map((entry:any)=>[entry.code,entry.label]));
+  const requested=type==="documents"?items.map((x:string)=>String(labels.get(x)||x)).join(", "):"Bank account details";
   const subject=type==="documents"?"Action required: submit your employment documents":"Action required: submit your bank details";
   const clean=(v:string)=>v.replace(/[&<>"]/g," ");
   const setup=linkData.properties.action_link;
