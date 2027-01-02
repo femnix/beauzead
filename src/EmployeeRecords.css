@@ -1,0 +1,48 @@
+.ehr-wrap{width:100%;color:#171717;font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:18px}
+.ehr-wrap *{box-sizing:border-box}
+.ehr-tabs{display:flex;gap:8px;border-bottom:1px solid #e8e8e8;padding-bottom:12px}
+.ehr-tabs button{appearance:none;border:1px solid #e5e7eb;background:#fff;color:#525252;border-radius:9px;padding:9px 13px;display:inline-flex;align-items:center;gap:8px;font:600 13px inherit;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.ehr-tabs button:hover{background:#fafafa;border-color:#cfcfcf}
+.ehr-tabs button.active{background:#171717;border-color:#171717;color:#fff}
+.ehr-tabs button span{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:20px;background:#f1f1f1;color:#525252;font-size:11px}
+.ehr-tabs button.active span{background:#404040;color:#fff}
+.ehr-alert{display:flex;align-items:flex-start;gap:9px;padding:11px 13px;border:1px solid;border-radius:9px;font-size:12px}
+.ehr-alert.success{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.ehr-alert.error{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+.ehr-alert span{flex:1}.ehr-alert button{border:0;background:transparent;color:inherit;cursor:pointer;padding:0}
+.ehr-loading{display:flex;align-items:center;gap:9px;padding:24px;color:#737373}
+.ehr-section-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.ehr-section-head>div{display:flex;flex-direction:column;gap:3px}.ehr-section-head b{font-size:14px;font-weight:700;color:#171717}.ehr-section-head small,.ehr-wrap small{color:#737373;font-size:11px}
+.ehr-action{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #171717;border-radius:8px;padding:9px 13px;background:#171717;color:#fff;font:600 12px inherit;cursor:pointer;white-space:nowrap;transition:background .15s}
+.ehr-action:hover:not(:disabled){background:#333}.ehr-action:disabled{opacity:.55;cursor:not-allowed}
+.ehr-request-box{display:flex;flex-direction:column;gap:11px;padding:15px;border:1px solid #e5e7eb;border-radius:11px;background:#fafafa}
+.ehr-request-box>b{font-size:12px;color:#262626}
+.ehr-checks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ehr-checks label{display:flex;align-items:center;gap:8px;color:#404040;font-size:12px;cursor:pointer}
+.ehr-checks input{width:15px;height:15px;accent-color:#171717}
+.ehr-request-box>input{width:100%;min-height:38px;border:1px solid #dedede;border-radius:7px;background:#fff;padding:8px 11px;font:inherit;color:#171717;outline:none}
+.ehr-request-box>input:focus,.ehr-bank-form input:focus,.ehr-bank-form select:focus{border-color:#737373;box-shadow:0 0 0 3px #1717170d}
+.ehr-request-history{display:grid;gap:8px}.ehr-request-history>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px}.ehr-request-history span{color:#525252}.ehr-request-history small{margin-left:auto}
+.ehr-doc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ehr-doc-card{min-width:0;display:flex;align-items:center;gap:11px;padding:13px;border:1px solid #e7e7e7;border-radius:10px;background:#fff;transition:border-color .15s,box-shadow .15s}
+.ehr-doc-card:hover{border-color:#c9c9c9;box-shadow:0 2px 8px #00000008}
+.ehr-doc-icon{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:9px;background:#f4f4f5;color:#52525b}
+.ehr-doc-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}.ehr-doc-info b{font-size:12px;font-weight:650;color:#262626}.ehr-doc-info small{font-size:11px}
+.ehr-upload{position:relative;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:34px;padding:0 10px;border:1px solid #dedede;border-radius:7px;background:#fff;color:#404040;cursor:pointer;font-size:11px;font-weight:600}
+.ehr-upload:hover{background:#f8f8f8;border-color:#bdbdbd}.ehr-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.ehr-upload:has(input:disabled){opacity:.5;cursor:not-allowed}
+.ehr-file-list{display:flex;flex-direction:column;border:1px solid #e7e7e7;border-radius:10px;overflow:hidden}
+.ehr-file-row{display:flex;align-items:center;gap:11px;padding:11px 13px;border-bottom:1px solid #eee}.ehr-file-row:last-child{border-bottom:0}.ehr-file-row>svg{flex:0 0 auto;color:#737373}
+.ehr-file-row>div{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}.ehr-file-row>div b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.ehr-file-row>div small{font-size:10px}
+.ehr-file-row>button{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #dedede;border-radius:7px;background:#fff;color:#404040;font:600 11px inherit;cursor:pointer}.ehr-file-row>button:hover{background:#f7f7f7}
+.ehr-status{display:inline-flex;align-items:center;padding:4px 8px;border-radius:20px;background:#f3f4f6;color:#525252;font-size:10px;font-weight:650;text-transform:capitalize;white-space:nowrap}.ehr-status.approved,.ehr-status.verified{background:#dcfce7;color:#166534}.ehr-status.rejected{background:#fee2e2;color:#991b1b}.ehr-status.pending{background:#fef3c7;color:#92400e}
+.ehr-bank-read{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border:1px solid #e7e7e7;border-radius:10px;overflow:hidden}
+.ehr-bank-read>div{display:flex;flex-direction:column;gap:4px;padding:13px;border-bottom:1px solid #eee}.ehr-bank-read>div:nth-child(odd){border-right:1px solid #eee}.ehr-bank-read>div small{font-size:10px;font-weight:700;letter-spacing:.06em;color:#858585}.ehr-bank-read>div b{font-size:13px;color:#262626;overflow-wrap:anywhere}.ehr-bank-read>.ehr-status{margin:12px;width:max-content}
+.ehr-bank-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.ehr-bank-form label{display:flex;flex-direction:column;gap:6px;color:#404040;font-size:11px;font-weight:650}
+.ehr-bank-form input,.ehr-bank-form select{width:100%;height:39px;border:1px solid #dedede;border-radius:7px;background:#fff;padding:0 10px;color:#171717;font:400 12px inherit;outline:none}
+.ehr-bank-form>.ehr-action{grid-column:1/-1;justify-self:start}
+.ehr-preview-backdrop{position:fixed;z-index:10000;inset:0;display:grid;place-items:center;padding:24px;background:#11182799}
+.ehr-preview{width:min(900px,95vw);height:min(760px,90vh);display:flex;flex-direction:column;overflow:hidden;border-radius:12px;background:#fff;box-shadow:0 24px 80px #0004}
+.ehr-preview header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-bottom:1px solid #eee}.ehr-preview header b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ehr-preview header button{border:0;background:transparent;color:#555;cursor:pointer}.ehr-preview iframe{width:100%;flex:1;border:0}.ehr-preview img{max-width:100%;max-height:calc(90vh - 55px);object-fit:contain;margin:auto}
+.ehr-spin{animation:ehr-spin 1s linear infinite}@keyframes ehr-spin{to{transform:rotate(360deg)}}
+@media(max-width:700px){.ehr-doc-grid{grid-template-columns:1fr}.ehr-checks{grid-template-columns:repeat(2,minmax(0,1fr))}.ehr-bank-form{grid-template-columns:1fr}.ehr-section-head{align-items:flex-start;flex-direction:column}.ehr-file-row{flex-wrap:wrap}.ehr-file-row>div{min-width:calc(100% - 40px)}}
+@media(max-width:420px){.ehr-checks,.ehr-bank-read{grid-template-columns:1fr}.ehr-bank-read>div:nth-child(odd){border-right:0}}
